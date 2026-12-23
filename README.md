@@ -186,7 +186,7 @@ Found a false positive or a missed claim pattern? Open an issue with a redacted 
 ## Development
 
 ```bash
-node --test          # 41 tests, no dependencies
+node --test          # 42 tests (one POSIX-only test is skipped on Windows), no dependencies
 npm run demo         # terminal receipt
 npm run demo:html    # examples/demo-receipt.html
 ```

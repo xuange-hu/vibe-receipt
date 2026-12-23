@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
+### Fixed
+
+- Auto-discovery of the latest session for the current directory on macOS. A child process can report a physical path under `/private/var/...` while the Claude Code project directory is encoded from the symlinked `/var/...` path; cwd matching now compares equivalent path aliases (resolved path, `realpath`, and macOS `/private` aliases) for both transcript cwd fields and encoded project directory names. Found by the first macOS GitHub Actions run.
+
+### Tests
+
+- 42 automated tests (41 run on Windows; the POSIX-only path-alias test is skipped there). All passing locally and on Ubuntu/Windows CI for Node 18/20/22.
+
 ## [0.1.0] - 2026-12-23
 
 First public release.

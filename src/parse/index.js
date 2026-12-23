@@ -95,6 +95,29 @@ function normalizePathForCompare(p) {
     .toLowerCase();
 }
 
+/**
+ * Return equivalent forms of an absolute path.
+ * On macOS, /var and /tmp are symlinks under /private, so a child process may report
+ * /private/var/... while a transcript recorded /var/... (or vice versa).
+ */
+export function pathAliases(p) {
+  const base = path.resolve(String(p));
+  const variants = new Set([base]);
+  try {
+    variants.add(fs.realpathSync.native(base));
+  } catch {
+    // The path may not exist anymore (e.g. a historical session cwd).
+  }
+  for (const variant of [...variants]) {
+    if (variant.startsWith('/private/')) {
+      variants.add(variant.slice('/private'.length));
+    } else if (variant.startsWith('/var/') || variant.startsWith('/tmp/')) {
+      variants.add(`/private${variant}`);
+    }
+  }
+  return [...variants];
+}
+
 function walkJsonl(dir, maxFiles = 2000) {
   const results = [];
   const stack = [dir];
@@ -232,11 +255,12 @@ export function listSessions(options = {}) {
 }
 
 function pathRelated(a, b) {
-  const na = normalizePathForCompare(a);
-  const nb = normalizePathForCompare(b);
-  if (!na || !nb) return false;
-  if (na === nb) return true;
-  return na.startsWith(nb + '/') || nb.startsWith(na + '/');
+  if (!a || !b) return false;
+  const left = pathAliases(a).map(normalizePathForCompare).filter(Boolean);
+  const right = pathAliases(b).map(normalizePathForCompare).filter(Boolean);
+  return left.some((na) =>
+    right.some((nb) => na === nb || na.startsWith(nb + '/') || nb.startsWith(na + '/')),
+  );
 }
 
 /**
@@ -251,12 +275,14 @@ export function findLatestSessionForCwd(cwd, options = {}) {
   // Claude Code project directory names are an exact encoding of the cwd; use them as a fallback
   // for transcripts that do not include a cwd field in their first lines.
   const encodedTargets = new Set();
-  let cursor = target;
-  for (let i = 0; i < 30; i += 1) {
-    encodedTargets.add(encodeClaudeProjectDir(cursor).toLowerCase());
-    const parent = path.dirname(cursor);
-    if (parent === cursor) break;
-    cursor = parent;
+  for (const alias of pathAliases(target)) {
+    let cursor = alias;
+    for (let i = 0; i < 40; i += 1) {
+      encodedTargets.add(encodeClaudeProjectDir(cursor).toLowerCase());
+      const parent = path.dirname(cursor);
+      if (parent === cursor) break;
+      cursor = parent;
+    }
   }
   const fallback = sessions.find((s) => {
     if (s.agent !== 'claude-code') return false;

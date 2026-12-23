@@ -1,6 +1,6 @@
 {
   "name": "vibe-receipt",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A receipt for what your AI coding agent actually did. Local-first, zero-dependency evidence checker for Claude Code and Codex sessions.",
   "type": "module",
   "bin": {

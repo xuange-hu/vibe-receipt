@@ -10,6 +10,7 @@ import {
   parseClaudeSession,
   parseCodexSession,
   parseSessionFile,
+  pathAliases,
 } from '../src/parse/index.js';
 import { fixturePath, tmpDir } from './helpers.js';
 
@@ -168,6 +169,19 @@ test('encodeClaudeProjectDir matches the observed Claude Code layout', () => {
   assert.equal(encodeClaudeProjectDir('C:\\Users\\juji9\\Desktop\\codex-1'), 'C--Users-juji9-Desktop-codex-1');
   assert.equal(encodeClaudeProjectDir('/home/me/temp-20261120-02'), '-home-me-temp-20261120-02');
 });
+
+test(
+  'pathAliases bridges macOS /private symlink paths',
+  { skip: process.platform === 'win32' },
+  () => {
+    const fromPrivate = pathAliases('/private/var/folders/ab/T/demo/app');
+    assert.ok(fromPrivate.includes('/private/var/folders/ab/T/demo/app'));
+    assert.ok(fromPrivate.includes('/var/folders/ab/T/demo/app'));
+
+    const fromPlain = pathAliases('/var/folders/ab/T/demo/app');
+    assert.ok(fromPlain.includes('/private/var/folders/ab/T/demo/app'));
+  },
+);
 
 test('codex parser tolerates encrypted tool calls and marks them', () => {
   const dir = tmpDir();
