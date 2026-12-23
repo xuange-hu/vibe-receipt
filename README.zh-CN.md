@@ -6,6 +6,8 @@ AI 助手说"测试全部通过"——真的跑过测试吗？说"已提交并�
 
 零依赖、无钩子、无需配置、不联网。需要 Node.js 18+（Git 可选）。
 
+![vibe-receipt 为内置演示会话生成的 HTML 小票](docs/screenshot.jpg)
+
 ## 三步体验
 
 ```bash

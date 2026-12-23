@@ -6,6 +6,8 @@ Your agent said _"All tests pass."_ Did it? `vibe-receipt` reads your local Clau
 
 Zero dependencies. No hooks. No config. No network. Node 18+.
 
+![vibe-receipt HTML receipt for the bundled demo session](docs/screenshot.jpg)
+
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                              VIBE RECEIPT                                │
@@ -177,7 +179,7 @@ Read these before trusting a `VERIFIED` badge.
 - Only the direct transcript is inspected. Commands that hide work inside scripts, Makefiles, subagents or encrypted desktop payloads cannot be verified.
 - The git cross-check sees the repository **now**, not at session end. If you committed, amended or switched branches afterwards, line counts and drift flags reflect the current tree. A branch mismatch is reported and skips the disk comparison.
 - Token counts and cost appear only when the transcript records them (Claude Code `message.usage` / `cost-state`; Codex `token_count`). Costs are whatever the agent reported; they are not recomputed from a pricing table.
-- Tested on Node 18/20/22+ on Windows, macOS and Linux in CI. Cursor, Windsurf, Aider and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
+- The CI workflow runs the suite on Node 18, 20 and 22 across Ubuntu, Windows and macOS. Cursor, Windsurf, Aider and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
 
 Found a false positive or a missed claim pattern? Open an issue with a redacted transcript snippet — those make excellent regression tests.
 
