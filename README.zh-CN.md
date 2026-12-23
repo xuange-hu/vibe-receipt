@@ -1,0 +1,69 @@
+# vibe-receipt（中文快速入门）
+
+**给你的 AI 编程助手开一张"小票"：它到底干了什么？**
+
+AI 助手说"测试全部通过"——真的跑过测试吗？说"已提交并推送"——命令记录在哪里？`vibe-receipt` 读取本机的 Claude Code / Codex 会话记录（JSONL），生成一份逐项可核对的小票，并把"测试通过 / 已提交 / 改了某文件"等结论和会话记录、Git 工作区逐一比对。
+
+零依赖、无钩子、无需配置、不联网。需要 Node.js 18+（Git 可选）。
+
+## 三步体验
+
+```bash
+git clone https://github.com/xuange-hu/vibe-receipt.git
+cd vibe-receipt
+
+# 1. 运行内置演示（合成数据，已明确标注）
+node bin/vibe-receipt.js --demo
+
+# 2. 生成可直接打开的单文件 HTML 小票
+node bin/vibe-receipt.js --demo --format html --out demo.html
+
+# 3. 让命令全局可用
+npm link
+```
+
+分析真实会话：
+
+```bash
+vibe-receipt                                  # 自动找当前目录最近的会话
+vibe-receipt --list                           # 列出最近的 Claude Code / Codex 会话
+vibe-receipt ~/.claude/projects/-home-me-app/xxxx.jsonl
+vibe-receipt --format html --out receipt.html # 可分享的单文件报告
+vibe-receipt --format md                      # 贴到 PR 里的 Markdown
+vibe-receipt --fail-on review                 # 有需要人工确认的问题时退出码为 2
+```
+
+## 它会检查什么
+
+- 声称测试通过，但整个会话没跑过测试命令（高）
+- 声称测试通过，但最后一次测试实际失败（高）
+- 测试通过后又改了文件，最终状态未经验证（中）
+- 声称已 commit / push / 建 PR，但没有对应命令或命令失败（中/高）
+- 声称改了某个文件，但没有任何编辑/写入工具调用碰过它（中）
+- 危险命令：强推、`git reset --hard`、递归删除、`curl | sh`、`sudo`、`DROP TABLE` 等
+- 向项目目录之外写入文件（高）
+- 会话里出现疑似密钥（`sk-…`、`ghp_…`、`AKIA…`、私钥等）——会在所有输出中脱敏
+- 修改文件后没有任何测试 / lint / 类型检查 / 构建命令（中）
+- Git 工作区交叉核对：磁盘上被改动的文件与会话里操作过的文件合并展示，并提示"会话没碰过但磁盘有改动"的文件
+
+最终结论分三档：`VERIFIED`（未发现中/高危问题）、`REVIEW`（有中危问题）、`FLAGGED`（有高危问题），并给出一个启发式的证据分（不是科学指标）。
+
+## 支持范围与重要限制
+
+- **仅限本地**：只读取本地会话文件和只读 Git 命令，不发任何网络请求；HTML 报告无脚本、无外部资源，带严格 CSP，所有文本做 HTML 转义。
+- **Claude Code**：`~/.claude/projects/<编码后的项目路径>/<会话>.jsonl`
+- **Codex CLI**：`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`；Codex 桌面端可能加密工具参数，这类调用会被计数并标注为"无法检查输入"
+- **这是启发式证据，不是正确性证明**：结论识别基于中英文句式规则，可能漏判或误判；测试结果根据工具返回的错误标记与常见失败模式推断；只能看到记录里的直接工具调用；Git 状态反映的是"现在"而不是会话结束时。
+- **尚未支持**：Cursor、Windsurf、Aider 等格式；尚未发布到 npm（请使用 clone + `npm link`）。
+
+完整说明、对比表和开发方式见 [README.md](README.md)。
+
+## 测试
+
+```bash
+node --test   # 41 个测试，零依赖
+```
+
+## 许可证
+
+[MIT](LICENSE) © 2026 xuange-hu

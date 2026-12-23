@@ -1,0 +1,211 @@
+# vibe-receipt
+
+**A receipt for what your AI coding agent actually did.**
+
+Your agent said _"All tests pass."_ Did it? `vibe-receipt` reads your local Claude Code / Codex session transcript, turns it into an itemized receipt, and checks every test, commit and file-change claim against what the transcript — and your git working tree — can actually prove.
+
+Zero dependencies. No hooks. No config. No network. Node 18+.
+
+```text
+┌──────────────────────────────────────────────────────────────────────────┐
+│                              VIBE RECEIPT                                │
+│              A receipt for what your AI agent actually did               │
+└──────────────────────────────────────────────────────────────────────────┘
+  Agent    claude-code (claude-sonnet-4-5-20250929)
+  Project  /home/demo/acme-api
+  Branch   fix/cart-rounding
+  VERDICT  FLAGGED  ·  evidence score 52/100
+  flags: 1 high · 2 medium · 1 low · 0 info
+
+  FLAGS (4)
+  [HIGH] Tests claimed passing, but no test command was run
+    › “All 12 tests pass.”
+    › Test commands in session: 0
+  [MEDIUM] Claimed change to src/tax.js has no matching tool call
+    › “I also updated `src/tax.js` to match the new rounding.”
+  [MEDIUM] Edits were not followed by any verification command
+    › Last edit: Write test/cart.test.js
+  [LOW] Recursive delete command
+    › rm -rf ./tmp-fixtures
+```
+
+A real run against the bundled demo session is committed at [`examples/demo-receipt.html`](examples/demo-receipt.html) — open it in any browser.
+
+## Why
+
+Coding agents are fast, confident and occasionally wrong about what they just did. Reviewers are drowning in generated diffs. The useful question is no longer "which model?" but **"what was actually done, and what proves it?"**
+
+Existing options each miss a piece:
+
+| Approach | What it gives you | What it misses |
+| --- | --- | --- |
+| Built-in `/cost`, usage dashboards | Token and spend totals | Whether the work was verified |
+| Session viewers / search UIs | Browse and search transcripts | No verdict, no claim-vs-evidence checks |
+| Hook- or MCP-proxy-based receipts | Live capture when installed in advance | Requires setup before the session; doesn't inspect existing logs or git |
+| `vibe-receipt` | Post-hoc receipt from existing transcripts + git state, shareable HTML/Markdown/JSON | Heuristic (see [Limitations](#limitations)) |
+
+`vibe-receipt` is deliberately boring where it matters: deterministic rules, plain JSONL input, a standalone HTML report with a Content-Security-Policy and no external requests.
+
+## Quick start
+
+No install step and no dependencies. You only need Node.js 18 or newer and Git (optional, for working-tree cross-checks).
+
+```bash
+git clone https://github.com/xuange-hu/vibe-receipt.git
+cd vibe-receipt
+
+# Try the bundled synthetic demo session
+node bin/vibe-receipt.js --demo
+
+# Optional: put the command on your PATH
+npm link
+```
+
+Analyze a real session:
+
+```bash
+# Latest Claude Code or Codex session for the current directory
+vibe-receipt
+
+# List recent sessions from both agents
+vibe-receipt --list
+
+# Point at a specific transcript
+vibe-receipt ~/.claude/projects/-home-me-app/6a1f....jsonl
+
+# Shareable single-file HTML receipt
+vibe-receipt --format html --out receipt.html
+
+# PR-ready Markdown
+vibe-receipt --format md
+
+# Fail CI / a pre-push hook when anything needs review
+vibe-receipt --fail-on review
+```
+
+> `vibe-receipt` is not published to npm yet. Use the clone + `npm link` flow above. A Chinese quick start is in [README.zh-CN.md](README.zh-CN.md).
+
+## CLI reference
+
+```text
+Usage: vibe-receipt [session.jsonl] [options]
+
+  -l, --list             List recent Claude Code and Codex sessions
+  -f, --format <fmt>     text (default) | html | md | json
+  -o, --out <file>       Write to a file ("-" for stdout; html defaults to vibe-receipt.html)
+      --repo <dir>       Repository to cross-check (default: the session's cwd)
+      --no-git           Skip the git working-tree cross-check
+      --open             Open the HTML receipt in your browser
+      --fail-on <level>  Exit 2 when the verdict reaches "review" or "flagged"
+      --verify <file>    Verify the SHA-256 seal of an exported JSON receipt
+      --no-color         Disable ANSI colors
+      --demo             Analyze the bundled synthetic demo session
+  -v, --version          Print version
+  -h, --help             Show help
+```
+
+Exit codes: `0` success, `1` usage/runtime error, `2` `--fail-on` threshold reached or `--verify` failed.
+
+### A 30-second demo
+
+```bash
+node bin/vibe-receipt.js --demo
+node bin/vibe-receipt.js --demo --format html --out demo.html --open
+node bin/vibe-receipt.js --demo --format json --out demo.json
+node bin/vibe-receipt.js --verify demo.json
+```
+
+## What it checks
+
+All checks are deterministic and every finding cites the evidence it was based on.
+
+**Claims vs evidence**
+
+- Tests claimed passing, but no test command ran — **high**
+- Tests claimed passing, but the last test run failed — **high**
+- Tests passed before the final edit — **medium**
+- Commit / push / PR claimed, but no matching command (or it failed) — **medium / high**
+- File change claimed for a path no edit/write tool call touched — **medium**
+
+**Risk signals**
+
+- Force push, destructive `git reset --hard` / `git clean -f`, disk wipe commands, `DROP TABLE`, remote scripts piped to a shell, `sudo`, `chmod 777`, package publishes — **high / medium**
+- Writes or edits outside the project directory — **high**
+- Credential-like strings (`sk-…`, `ghp_…`, `AKIA…`, private keys) in commands, output or messages — **high**, and the value is redacted everywhere in the receipt
+- Edits never followed by a test, lint, type-check or build command — **medium**
+- The last verification command failed — **medium**
+- Repeatedly failing identical command (≥3×) — **low**
+- Recursive `rm -rf` (escalates to **high** for `/`, `~`, drive roots) — **low / high**
+
+**Git working-tree cross-check**
+
+- Merges on-disk changes (`git status`, `git diff --numstat`) with files touched in the transcript (`M`, `??`, `+added/−deleted`)
+- Flags changed files on disk that the session never touched — **low** (they may predate the session)
+- Flags a branch mismatch between transcript and repository and skips disk comparison — **low**
+
+**Verdict**
+
+- `VERIFIED` — no high or medium findings
+- `REVIEW` — at least one medium finding
+- `FLAGGED` — at least one high finding
+- `evidenceScore` = `100 − 25×high − 10×medium − 3×low` (minimum 0) — a quick heuristic, not a scientific metric
+
+## Supported transcripts
+
+| Agent | Location | Notes |
+| --- | --- | --- |
+| Claude Code | `~/.claude/projects/<encoded-cwd>/<session>.jsonl` | Detects `user` / `assistant` events, tool calls and results, usage and `cost-state` totals |
+| Codex CLI | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | Detects `session_meta`, `turn_context`, messages, `shell` calls, `apply_patch`, token totals |
+| Codex desktop | Same rollout layout | The desktop client may store tool arguments as `encrypted_content`. Calls are counted and reported as opaque, but their inputs cannot be checked |
+
+`--list` scans both stores. Without a path argument, `vibe-receipt` picks the newest session whose recorded `cwd` matches the current directory (or an ancestor/descendant), including Claude Code's encoded project-directory fallback.
+
+## Privacy and security
+
+- **Local only.** The tool reads transcript files and runs read-only `git` commands. It never makes network requests.
+- **Generated HTML is self-contained.** No scripts, no external assets, a strict `Content-Security-Policy` (`default-src 'none'`), and every transcript string is HTML-escaped.
+- **Secrets are redacted deep.** Credential-like matches are masked in every rendered section and in the JSON receipt, not just in the flag that reports them.
+- **Seal, not signature.** `--verify` recomputes a SHA-256 digest over the canonical JSON. It catches accidental edits; it cannot stop someone from forging a new receipt. Treat it as tamper-evidence, not proof of authorship.
+- **Review before sharing.** A transcript can contain proprietary code, prompts, paths and secrets. The HTML footer says so, too.
+
+## Limitations
+
+Read these before trusting a `VERIFIED` badge.
+
+- This is **heuristic evidence**, not proof of correctness. Claim detection uses sentence patterns (English and Chinese). Unusual phrasing can be missed, and a truthful summary that never mentions tests is simply not checked.
+- A `PASS` for a test run is inferred from the tool result's error flag and common failure markers. If your test runner prints an unrecognized failure format, the result may be classified as passed or unknown.
+- Only the direct transcript is inspected. Commands that hide work inside scripts, Makefiles, subagents or encrypted desktop payloads cannot be verified.
+- The git cross-check sees the repository **now**, not at session end. If you committed, amended or switched branches afterwards, line counts and drift flags reflect the current tree. A branch mismatch is reported and skips the disk comparison.
+- Token counts and cost appear only when the transcript records them (Claude Code `message.usage` / `cost-state`; Codex `token_count`). Costs are whatever the agent reported; they are not recomputed from a pricing table.
+- Tested on Node 18/20/22+ on Windows, macOS and Linux in CI. Cursor, Windsurf, Aider and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
+
+Found a false positive or a missed claim pattern? Open an issue with a redacted transcript snippet — those make excellent regression tests.
+
+## Development
+
+```bash
+node --test          # 41 tests, no dependencies
+npm run demo         # terminal receipt
+npm run demo:html    # examples/demo-receipt.html
+```
+
+The codebase is plain ESM with no build step:
+
+```text
+bin/vibe-receipt.js      CLI entry point
+src/cli.js               Argument parsing, session selection, output
+src/parse/claude.js      Claude Code JSONL parser
+src/parse/codex.js       Codex rollout JSONL parser
+src/parse/index.js       Format detection, session discovery
+src/analyze.js           Claim checks, risk rules, git cross-check, digest
+src/git.js               Read-only working-tree inspection
+src/render/              Terminal, HTML and Markdown renderers
+fixtures/                Synthetic demo sessions (clearly not real user data)
+test/                    Unit, integration and CLI tests
+```
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © 2026 xuange-hu

@@ -1,0 +1,52 @@
+{
+  "name": "vibe-receipt",
+  "version": "0.1.0",
+  "description": "A receipt for what your AI coding agent actually did. Local-first, zero-dependency evidence checker for Claude Code and Codex sessions.",
+  "type": "module",
+  "bin": {
+    "vibe-receipt": "bin/vibe-receipt.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "fixtures",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/vibe-receipt.js --demo",
+    "demo:html": "node bin/vibe-receipt.js --demo --format html --out examples/demo-receipt.html",
+    "demo:md": "node bin/vibe-receipt.js --demo --format md"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "ai-agent",
+    "claude-code",
+    "codex",
+    "receipt",
+    "audit",
+    "provenance",
+    "cli",
+    "zero-dependency",
+    "local-first",
+    "verification"
+  ],
+  "license": "MIT",
+  "author": "xuange-hu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xuange-hu/vibe-receipt.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xuange-hu/vibe-receipt/issues"
+  },
+  "homepage": "https://github.com/xuange-hu/vibe-receipt#readme"
+}

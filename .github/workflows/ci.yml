@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run tests
+        run: node --test
+      - name: Smoke test demo receipt
+        run: node bin/vibe-receipt.js --demo --no-color
+      - name: Verify exported JSON receipt
+        shell: bash
+        run: |
+          node bin/vibe-receipt.js --demo --format json --out demo-receipt.json
+          node bin/vibe-receipt.js --verify demo-receipt.json
+      - name: Smoke test HTML output
+        shell: bash
+        run: |
+          node bin/vibe-receipt.js --demo --format html --out demo-receipt.html
+          test -s demo-receipt.html

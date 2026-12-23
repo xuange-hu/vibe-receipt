@@ -1,0 +1,277 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseClaudeSession } from './claude.js';
+import { parseCodexSession } from './codex.js';
+import { sanitizeText } from '../util.js';
+
+export { parseClaudeSession } from './claude.js';
+export { parseCodexSession } from './codex.js';
+
+function readHeadLines(filePath, maxLines = 60) {
+  let fd;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const chunkSize = 64 * 1024;
+    const buffer = Buffer.alloc(chunkSize);
+    const bytes = fs.readSync(fd, buffer, 0, chunkSize, 0);
+    const text = buffer.subarray(0, bytes).toString('utf8');
+    return text.split(/\r?\n/).slice(0, maxLines);
+  } catch {
+    return [];
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
+/**
+ * Detect which agent produced a JSONL session file.
+ * Returns 'claude-code' | 'codex' | null.
+ */
+export function detectFormat(filePath) {
+  const lines = readHeadLines(filePath);
+  let sawClaudeShape = false;
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.type === 'session_meta') return 'codex';
+    if (entry.type === 'response_item' || entry.type === 'turn_context') return 'codex';
+    if (entry.type === 'user' || entry.type === 'assistant') {
+      sawClaudeShape = true;
+      return 'claude-code';
+    }
+    if (typeof entry.sessionId === 'string' && entry.type !== 'session_meta') {
+      sawClaudeShape = true;
+    }
+  }
+  return sawClaudeShape ? 'claude-code' : null;
+}
+
+export function parseSessionFile(filePath) {
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`Session file not found: ${filePath}`);
+  }
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile()) {
+    throw new Error(`Session path is not a file: ${filePath}`);
+  }
+  const format = detectFormat(filePath);
+  if (format === 'codex') return parseCodexSession(filePath);
+  if (format === 'claude-code') return parseClaudeSession(filePath);
+  throw new Error(
+    `Unrecognized session format: ${filePath}. Expected a Claude Code or Codex JSONL transcript.`,
+  );
+}
+
+export function claudeProjectsDir() {
+  return process.env.VIBE_RECEIPT_CLAUDE_DIR || path.join(os.homedir(), '.claude', 'projects');
+}
+
+export function codexSessionsDir() {
+  return process.env.VIBE_RECEIPT_CODEX_DIR || path.join(os.homedir(), '.codex', 'sessions');
+}
+
+/** Claude Code encodes a project's absolute cwd into the project directory name. */
+export function encodeClaudeProjectDir(cwd) {
+  return String(cwd).replace(/[:\\/]/g, '-');
+}
+
+function normalizePathForCompare(p) {
+  return String(p || '')
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+}
+
+function walkJsonl(dir, maxFiles = 2000) {
+  const results = [];
+  const stack = [dir];
+  while (stack.length && results.length < maxFiles) {
+    const current = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(full);
+      } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.jsonl')) {
+        results.push(full);
+        if (results.length >= maxFiles) break;
+      }
+    }
+  }
+  return results;
+}
+
+function quickReadMeta(filePath, format) {
+  const lines = readHeadLines(filePath, 40);
+  let cwd = '';
+  let sessionId = '';
+  let model = '';
+  let branch = '';
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!entry || typeof entry !== 'object') continue;
+    if (format === 'claude-code') {
+      if (!cwd && entry.cwd) cwd = String(entry.cwd);
+      if (!sessionId && entry.sessionId) sessionId = String(entry.sessionId);
+      if (!branch && entry.gitBranch) branch = String(entry.gitBranch);
+      if (entry.message?.model) model = String(entry.message.model);
+    } else {
+      const payload = entry.payload || {};
+      if (entry.type === 'session_meta') {
+        if (!cwd && payload.cwd) cwd = String(payload.cwd);
+        if (!sessionId && payload.id) sessionId = String(payload.id);
+        if (!branch && payload.git?.branch) branch = String(payload.git.branch);
+      }
+      if (entry.type === 'turn_context' && payload.model) model = String(payload.model);
+      if (!cwd && (entry.type === 'turn_context' || entry.type === 'response_item') && payload.cwd) {
+        cwd = String(payload.cwd);
+      }
+    }
+  }
+  return { cwd, sessionId: sessionId || path.basename(filePath).replace(/\.jsonl$/i, ''), model, branch };
+}
+
+/**
+ * List recent sessions from both Claude Code and Codex local stores.
+ * Returns metadata only; parsing is deferred until a session is selected.
+ */
+export function listSessions(options = {}) {
+  const limit = options.limit ?? 15;
+  const sessions = [];
+
+  const claudeDir = options.claudeDir || claudeProjectsDir();
+  if (fs.existsSync(claudeDir)) {
+    let projectDirs = [];
+    try {
+      projectDirs = fs.readdirSync(claudeDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+    } catch {
+      projectDirs = [];
+    }
+    for (const projectDir of projectDirs) {
+      const dirPath = path.join(claudeDir, projectDir.name);
+      let files = [];
+      try {
+        files = fs
+          .readdirSync(dirPath, { withFileTypes: true })
+          .filter((f) => f.isFile() && f.name.toLowerCase().endsWith('.jsonl'))
+          .map((f) => path.join(dirPath, f.name));
+      } catch {
+        continue;
+      }
+      for (const file of files) {
+        let stat;
+        try {
+          stat = fs.statSync(file);
+        } catch {
+          continue;
+        }
+        const meta = quickReadMeta(file, 'claude-code');
+        sessions.push({
+          path: file,
+          agent: 'claude-code',
+          mtime: stat.mtime,
+          size: stat.size,
+          cwd: meta.cwd,
+          sessionId: meta.sessionId,
+          branch: meta.branch,
+          model: meta.model,
+        });
+      }
+    }
+  }
+
+  const codexDir = options.codexDir || codexSessionsDir();
+  if (fs.existsSync(codexDir)) {
+    for (const file of walkJsonl(codexDir)) {
+      let stat;
+      try {
+        stat = fs.statSync(file);
+      } catch {
+        continue;
+      }
+      const meta = quickReadMeta(file, 'codex');
+      sessions.push({
+        path: file,
+        agent: 'codex',
+        mtime: stat.mtime,
+        size: stat.size,
+        cwd: meta.cwd,
+        sessionId: meta.sessionId,
+        branch: meta.branch,
+        model: meta.model,
+      });
+    }
+  }
+
+  sessions.sort((a, b) => b.mtime - a.mtime);
+  return sessions.slice(0, limit);
+}
+
+function pathRelated(a, b) {
+  const na = normalizePathForCompare(a);
+  const nb = normalizePathForCompare(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  return na.startsWith(nb + '/') || nb.startsWith(na + '/');
+}
+
+/**
+ * Find the most recent session associated with `cwd` (or an ancestor/descendant directory).
+ */
+export function findLatestSessionForCwd(cwd, options = {}) {
+  const target = path.resolve(cwd);
+  const sessions = listSessions({ limit: 500, ...options });
+  const matches = sessions.filter((s) => s.cwd && pathRelated(s.cwd, target));
+  if (matches.length) return matches[0];
+
+  // Claude Code project directory names are an exact encoding of the cwd; use them as a fallback
+  // for transcripts that do not include a cwd field in their first lines.
+  const encodedTargets = new Set();
+  let cursor = target;
+  for (let i = 0; i < 30; i += 1) {
+    encodedTargets.add(encodeClaudeProjectDir(cursor).toLowerCase());
+    const parent = path.dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+  const fallback = sessions.find((s) => {
+    if (s.agent !== 'claude-code') return false;
+    const dirName = path.basename(path.dirname(s.path)).toLowerCase();
+    return encodedTargets.has(dirName);
+  });
+  return fallback || null;
+}
+
+export function safeTitle(session) {
+  if (session.title) return sanitizeText(session.title);
+  const firstPrompt = session.userPrompts?.[0]?.text || '';
+  if (firstPrompt) {
+    const line = sanitizeText(firstPrompt).split('\n').find((l) => l.trim());
+    return line ? line.trim().slice(0, 120) : '';
+  }
+  return '';
+}
