@@ -166,7 +166,7 @@ test('lists sessions from both stores and finds the latest for a directory', () 
 });
 
 test('encodeClaudeProjectDir matches the observed Claude Code layout', () => {
-  assert.equal(encodeClaudeProjectDir('C:\\Users\\juji9\\Desktop\\codex-1'), 'C--Users-juji9-Desktop-codex-1');
+  assert.equal(encodeClaudeProjectDir('C:\\Users\\demo\\Desktop\\codex-1'), 'C--Users-demo-Desktop-codex-1');
   assert.equal(encodeClaudeProjectDir('/home/me/temp-20261120-02'), '-home-me-temp-20261120-02');
 });
 

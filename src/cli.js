@@ -56,8 +56,20 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--list' || arg === '-l') opts.list = true;
-    else if (arg === '--demo') opts.demo = true;
-    else if (arg === '--no-git') opts.noGit = true;
+    else if (arg === '--demo') {
+      opts.demo = 'claude';
+      const next = argv[i + 1];
+      if (next === 'claude' || next === 'codex') {
+        opts.demo = next;
+        i += 1;
+      }
+    } else if (arg.startsWith('--demo=')) {
+      const value = arg.slice('--demo='.length);
+      if (value !== 'claude' && value !== 'codex') {
+        throw new CliError(`Unsupported demo session "${value}". Choose claude or codex.`);
+      }
+      opts.demo = value;
+    } else if (arg === '--no-git') opts.noGit = true;
     else if (arg === '--open') opts.open = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
     else if (arg === '--version' || arg === '-v') opts.version = true;
@@ -104,7 +116,7 @@ A receipt for what your AI coding agent actually did.
 USAGE
   vibe-receipt [session.jsonl] [options]
   vibe-receipt --list
-  vibe-receipt --demo [options]
+  vibe-receipt --demo [claude|codex] [options]
   vibe-receipt --verify <receipt.json>
 
 OPTIONS
@@ -117,7 +129,7 @@ OPTIONS
       --fail-on <level>  Exit with code 2 if the verdict reaches review or flagged
       --verify <file>    Verify the SHA-256 seal of an exported JSON receipt
       --no-color         Disable ANSI colors in text output
-      --demo             Analyze the bundled demo session (clearly synthetic)
+      --demo [agent]     Analyze a bundled synthetic demo session: claude (default) or codex
   -v, --version          Print version
   -h, --help             Show this help
 
@@ -246,7 +258,9 @@ export function main(argv, io = {}) {
   let sessionPath;
   try {
     if (opts.demo) {
-      sessionPath = demoFixturePath('demo-claude-session.jsonl');
+      sessionPath = demoFixturePath(
+        opts.demo === 'codex' ? 'demo-codex-session.jsonl' : 'demo-claude-session.jsonl',
+      );
     } else if (opts.session) {
       sessionPath = path.resolve(cwd, opts.session);
     } else {
@@ -269,6 +283,10 @@ export function main(argv, io = {}) {
   let session;
   try {
     session = parseSessionFile(sessionPath);
+    if (opts.demo) {
+      // Keep demo output free of the local checkout path (nice for screenshots and shared logs).
+      session.sourcePath = `(bundled demo) ${path.basename(sessionPath)}`;
+    }
   } catch (err) {
     stderr.write(`Error: ${err.message}\n`);
     return 1;

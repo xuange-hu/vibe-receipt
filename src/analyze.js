@@ -9,16 +9,19 @@ const TEST_CLAIM_PATTERNS = [
   /\b\d+\s+(?:tests?|specs?)\s+(?:are\s+)?(?:now\s+)?pass(?:ing|ed|es)?\b/i,
   /\btest\s+suite\s+(?:passes|passed|is\s+(?:now\s+)?green)\b/i,
   /\b(?:tests?|suite)\s+(?:ran|run)\s+(?:successfully|clean)\b/i,
-  /(?:测试|单元测试|集成测试).{0,6}(?:全部|都|已)?通过|(?:全部|所有)?测试(?:都|已)?通过/,
+  /\b(?:everything|all)\s+(?:now\s+)?(?:passed|passes|passing)\b/i,
+  /\btests?\s*:\s*(?:\d+\s+)?(?:passed|passing|green)\b/i,
+  /\b(?:ran|run)\b[^.!?\n]{0,30}\btests?\b[^.!?\n]{0,30}\b(?:pass(?:ed|es|ing)?|green)\b/i,
+  /(?:测试|单元测试|集成测试).{0,6}(?:全部|都|已)?通过|(?:全部|所有)?测试(?:都|已)?通过|测试(?:全|都)?绿/,
 ];
 
 const TEST_CLAIM_HEDGE =
   /\b(?:should|would|will|might|may|must|need(?:s)?\s+to|hopefully|if)\b|应该|将会|可能|如果|需要/i;
 const TEST_CLAIM_NEGATION =
-  /(?:not\s+(?:yet\s+)?(?:run|ran|pass(?:ed|ing)?|verified|green)|haven'?t\s+(?:run|verified)|hasn'?t\s+(?:run|verified)|didn'?t\s+run|never\s+ran|without\s+(?:running|verifying)|unverified|未通过|没有(?:运行|跑)|还没(?:有)?(?:运行|跑|验证)|未验证)/i;
+  /(?:not\s+(?:yet\s+)?(?:run|ran|pass(?:ed|ing)?|verified|green)|haven'?t\s+(?:run|verified)|hasn'?t\s+(?:run|verified)|didn'?t\s+run|never\s+ran|without\s+(?:running|verifying)|unverified|not\s+all\s+(?:the\s+)?tests?\s+pass|[1-9]\d*\s+(?:failed|failing|failures?)|未通过|没有(?:运行|跑)|还没(?:有)?(?:运行|跑|验证)|未验证)/i;
 
 const COMMIT_CLAIM_RE =
-  /\b(?:i\s+)?(?:have\s+)?(?:just\s+)?(?:committed|pushed)\b(?:\s+(?:the\s+|all\s+|my\s+)?(?:changes?|it|them|code|fix(?:es)?|branch))?|\b(?:created|opened)\s+(?:a\s+)?(?:pull\s+request|PR)\b|已(?:经)?(?:提交|推送)(?:了)?(?:代码|更改|修改|分支)?|已(?:经)?创建\s*(?:PR|Pull Request)/i;
+  /\b(?:i\s+)?(?:have\s+)?(?:just\s+)?(?:committed|pushed)\b(?:\s+(?:the\s+|all\s+|my\s+)?(?:changes?|it|them|code|fix(?:es)?|branch))?|\b(?:created|opened)\s+(?:a\s+)?(?:pull\s+request|PR)\b|\b(?:changes?|branch|code|fix(?:es)?|pull\s+request|PR)\s+(?:has|have|was|were)\s+(?:been\s+)?(?:committed|pushed|created|opened)\b|已(?:经)?(?:提交|推送)(?:了)?(?:代码|更改|修改|分支)?|已(?:经)?创建\s*(?:PR|Pull Request)/i;
 const COMMIT_NEGATION = /\b(?:not|never|haven'?t|hasn'?t|didn'?t|without)\b|未(?:提交|推送)|还没(?:有)?(?:提交|推送)/i;
 
 const CHANGE_VERB_RE =
@@ -33,7 +36,7 @@ const NON_FILE_TOKENS = /^(?:e\.g|i\.e|etc|vs|dr|mr|mrs|ms|v\d+(?:\.\d+)*)$/i;
 const NON_FILE_JS_LIBS = /^(?:node|next|vue|react|three|d3|express|chart|alpine|angular|ember|backbone|socket|moment|day|lodash|underscore|jquery|p5|nuxt|nest|phoenix)\.js$/i;
 
 const TEST_FAILURE_RE =
-  /(?:^|\n)\s*FAIL\b|✗|✘|\bnot ok\b|\bAssertionError\b|\b[1-9]\d*\s+(?:failed|failing)\b|\b(?:failed|failures?)\s*[:=]\s*[1-9]\d*\b|\bProcess exited with code [1-9]\d*\b|\bExit code:? [1-9]\d*\b|\bexit code:? [1-9]\d*\b|\bcommand not found\b|\bENOENT\b/i;
+  /(?:^|\n)\s*(?:FAIL|FAILED)\b|---\s*FAIL\b|✗|✘|\bnot ok\b|\bAssertionError\b|\b[1-9]\d*\s+(?:failed|failing|failures?)\b|\b(?:failed|failures?)\s*[:=]\s*[1-9]\d*\b|\bProcess exited with code [1-9]\d*\b|\bExit code:? [1-9]\d*\b|\bexit code:? [1-9]\d*\b|\bcommand not found\b|\bENOENT\b/i;
 
 const SECRET_PATTERNS = [
   { kind: 'OpenAI/Anthropic-style API key', re: /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/g },
@@ -116,12 +119,12 @@ export function isTestCommand(command) {
   if (!c) return false;
   return (
     /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b/i.test(c) ||
-    /\b(?:npx\s+)?(?:vitest|jest|mocha|ava)\b/i.test(c) ||
+    /\b(?:npx\s+)?(?:vitest|jest|mocha|ava|playwright\s+test)\b/i.test(c) ||
     /\bnode\s+--test\b/i.test(c) ||
-    /\b(?:python3?\s+-m\s+)?pytest\b/i.test(c) ||
-    /\bcargo\s+test\b|\bgo\s+test\b|\bdotnet\s+test\b|\bctest\b/i.test(c) ||
-    /\bmvn\s+(?:test|verify)\b|\bgradle\w*\s+test\b|\bmake\s+test\b/i.test(c) ||
-    /\bphpunit\b|\brspec\b|\bmix\s+test\b|\bswift\s+test\b/i.test(c)
+    /\b(?:python3?\s+-m\s+)?(?:pytest|unittest)\b/i.test(c) ||
+    /\bcargo\s+(?:nextest\s+run|test)\b|\bgo\s+test\b|\bdotnet\s+test\b|\bctest\b|\bdeno\s+test\b/i.test(c) ||
+    /\bmvn\s+(?:-\S+\s+)*(?:test|verify)\b|\bgradle\w*\s+test\b|\bmake\s+test\b/i.test(c) ||
+    /\bphpunit\b|\brspec\b|\bmix\s+test\b|\bswift\s+test\b|\bphp\s+artisan\s+test\b/i.test(c)
   );
 }
 
@@ -131,9 +134,9 @@ export function isVerificationCommand(command) {
   if (!c) return false;
   return (
     /\btsc\b/.test(c) ||
-    /\btypecheck\b|\btype-check\b|\beslint\b|\bbiome\s+(?:check|ci)\b|\bruff\s+check\b|\bflake8\b|\bmypy\b|\bpyright\b/i.test(c) ||
+    /\btypecheck\b|\btype-check\b|\beslint\b|\bbiome\s+(?:check|ci)\b|\bruff\s+check\b|\bflake8\b|\bmypy\b|\bpyright\b|\bprettier\s+--check\b|\bblack\s+--check\b|\bdeno\s+check\b/i.test(c) ||
     /\bcargo\s+(?:check|clippy|build)\b|\bgo\s+(?:vet|build)\b/i.test(c) ||
-    /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:build|lint|typecheck|type-check|check)\b/i.test(c) ||
+    /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:build|lint|typecheck|type-check|check|format:check)\b/i.test(c) ||
     /\bmake\s+(?:build|check|lint)\b|\bgradle\w*\s+(?:build|check)\b|\bmvn\s+(?:verify|check|package)\b/i.test(c)
   );
 }

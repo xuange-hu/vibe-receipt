@@ -1,7 +1,8 @@
 # vibe-receipt
 
-
 [![CI](https://github.com/xuange-hu/vibe-receipt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xuange-hu/vibe-receipt/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/xuange-hu/vibe-receipt)](https://github.com/xuange-hu/vibe-receipt/releases)
+![Node 18+](https://img.shields.io/badge/node-18%2B-3c873a)
+![Zero dependencies](https://img.shields.io/badge/dependencies-0-blue)
 
 **A receipt for what your AI coding agent actually did.**
 
@@ -59,8 +60,9 @@ No install step and no dependencies. You only need Node.js 18 or newer and Git (
 git clone https://github.com/xuange-hu/vibe-receipt.git
 cd vibe-receipt
 
-# Try the bundled synthetic demo session
-node bin/vibe-receipt.js --demo
+# Try the bundled synthetic demo sessions
+node bin/vibe-receipt.js --demo           # Claude Code session -> FLAGGED
+node bin/vibe-receipt.js --demo codex     # Codex session -> VERIFIED
 
 # Optional: put the command on your PATH
 npm link
@@ -104,7 +106,7 @@ Usage: vibe-receipt [session.jsonl] [options]
       --fail-on <level>  Exit 2 when the verdict reaches "review" or "flagged"
       --verify <file>    Verify the SHA-256 seal of an exported JSON receipt
       --no-color         Disable ANSI colors
-      --demo             Analyze the bundled synthetic demo session
+      --demo [agent]     Analyze a bundled synthetic demo session: claude (default) or codex
   -v, --version          Print version
   -h, --help             Show help
 ```
@@ -116,9 +118,12 @@ Exit codes: `0` success, `1` usage/runtime error, `2` `--fail-on` threshold reac
 ```bash
 node bin/vibe-receipt.js --demo
 node bin/vibe-receipt.js --demo --format html --out demo.html --open
+node bin/vibe-receipt.js --demo codex
 node bin/vibe-receipt.js --demo --format json --out demo.json
 node bin/vibe-receipt.js --verify demo.json
 ```
+
+Two rendered examples are committed: [`examples/demo-receipt.html`](examples/demo-receipt.html) (Claude Code, flagged) and [`examples/demo-codex-receipt.html`](examples/demo-codex-receipt.html) (Codex, verified).
 
 ## What it checks
 
@@ -182,14 +187,14 @@ Read these before trusting a `VERIFIED` badge.
 - Only the direct transcript is inspected. Commands that hide work inside scripts, Makefiles, subagents or encrypted desktop payloads cannot be verified.
 - The git cross-check sees the repository **now**, not at session end. If you committed, amended or switched branches afterwards, line counts and drift flags reflect the current tree. A branch mismatch is reported and skips the disk comparison.
 - Token counts and cost appear only when the transcript records them (Claude Code `message.usage` / `cost-state`; Codex `token_count`). Costs are whatever the agent reported; they are not recomputed from a pricing table.
-- The CI workflow runs the suite on Node 18, 20 and 22 across Ubuntu, Windows and macOS. Cursor, Windsurf, Aider and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
+- The CI workflow runs the suite on Node 18, 20 and 22 across Ubuntu and Windows, and on Node 20 and 22 across macOS (Node 18 is EOL and macOS runners queue longest). Cursor, Windsurf, Aider, OpenCode and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
 
 Found a false positive or a missed claim pattern? Open an issue with a redacted transcript snippet — those make excellent regression tests.
 
 ## Development
 
 ```bash
-node --test          # 42 tests (one POSIX-only test is skipped on Windows), no dependencies
+node --test          # 45 tests (one POSIX-only test is skipped on Windows), no dependencies
 npm run demo         # terminal receipt
 npm run demo:html    # examples/demo-receipt.html
 ```

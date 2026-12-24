@@ -39,6 +39,23 @@ test('--version and --help work', () => {
   assert.ok(help.stdout.includes('--verify'));
 });
 
+test('--demo codex selects the Codex demo fixture', () => {
+  const res = runCli(['--demo', 'codex', '--format', 'json']);
+  assert.equal(res.status, 0, res.stderr);
+  const receipt = JSON.parse(res.stdout);
+  assert.equal(receipt.session.agent, 'codex');
+  assert.equal(receipt.verdict.status, 'verified');
+  assert.equal(receipt.session.sourcePath, '(bundled demo) demo-codex-session.jsonl');
+
+  const claude = runCli(['--demo=claude', '--format', 'json']);
+  assert.equal(claude.status, 0, claude.stderr);
+  assert.equal(JSON.parse(claude.stdout).session.agent, 'claude-code');
+
+  const bad = runCli(['--demo=gemini']);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /claude or codex/);
+});
+
 test('--demo prints a readable receipt and supports json output', () => {
   const text = runCli(['--demo']);
   assert.equal(text.status, 0, text.stderr);

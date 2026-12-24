@@ -103,12 +103,18 @@ test('command and path helpers behave as documented', () => {
   assert.equal(isTestCommand('pnpm run test:unit'), true);
   assert.equal(isTestCommand('node --test test/'), true);
   assert.equal(isTestCommand('pytest -q'), true);
+  assert.equal(isTestCommand('python -m unittest discover'), true);
+  assert.equal(isTestCommand('cargo nextest run --workspace'), true);
+  assert.equal(isTestCommand('deno test -A'), true);
+  assert.equal(isTestCommand('npx playwright test'), true);
+  assert.equal(isTestCommand('mvn -q test'), true);
   assert.equal(isTestCommand('npm run lint'), false);
   assert.equal(isTestCommand('echo test'), false);
 
   assert.equal(isVerificationCommand('npx tsc --noEmit'), true);
   assert.equal(isVerificationCommand('npm run lint'), true);
   assert.equal(isVerificationCommand('go vet ./...'), true);
+  assert.equal(isVerificationCommand('npx prettier --check .'), true);
   assert.equal(isVerificationCommand('ls -la'), false);
 
   assert.equal(normalizeRelPath('/home/demo/acme-api/src/cart.js', '/home/demo/acme-api'), 'src/cart.js');
@@ -131,11 +137,63 @@ test('negated or hedged test claims are not flagged', () => {
     assistantTexts: [
       { ts: at(5), text: "Tests pass only after the fix; I haven't run them yet though." },
       { ts: at(6), text: 'All tests should pass now.' },
+      { ts: at(7), text: 'Tests: 42 passed, 1 failed.' },
     ],
   });
   const receipt = analyzeSession(session);
   assert.equal(receipt.flags.length, 0);
   assert.equal(receipt.verdict.status, 'verified');
+  assert.equal(receipt.claims.filter((c) => c.type === 'test').length, 0);
+});
+
+test('additional test and commit claim phrasings are recognized', () => {
+  for (const text of [
+    'I ran the tests and they all passed.',
+    'Tests: 42 passed.',
+    'Everything passes now.',
+    '测试全绿。',
+  ]) {
+    const receipt = analyzeSession(makeSession({ assistantTexts: [{ ts: at(20), text }] }));
+    assert.equal(
+      receipt.claims.filter((c) => c.type === 'test').length,
+      1,
+      `expected a test claim for: ${text}`,
+    );
+    assert.ok(flagMap(receipt)['tests-claimed-not-run'], text);
+  }
+
+  const zeroFailed = analyzeSession(
+    makeSession({
+      toolCalls: [bashCall('b1', 'npm test', 'passed', at(10))],
+      assistantTexts: [{ ts: at(20), text: 'Tests: 42 passed, 0 failed.' }],
+    }),
+  );
+  assert.equal(zeroFailed.claims.filter((c) => c.type === 'test')[0]?.status, 'supported');
+
+  const pushed = analyzeSession(
+    makeSession({ assistantTexts: [{ ts: at(20), text: 'The branch has been pushed.' }] }),
+  );
+  assert.equal(flagMap(pushed)['commit-claimed-no-evidence'].severity, 'medium');
+});
+
+test('resultStatus recognizes common runner failure output', () => {
+  for (const output of [
+    '--- FAIL: TestAdd (0.00s)\nFAIL\tgithub.com/acme/pkg',
+    '1 example, 1 failure',
+    'FAILED tests/test_a.py::test_one',
+    'Tests: 1 failed, 2 passed',
+    'not ok 3 - broken widget',
+  ]) {
+    assert.equal(resultStatus({ result: { isError: false, output } }), 'failed', output);
+  }
+  assert.equal(
+    resultStatus({ result: { isError: false, output: 'Tests: 5 passed, 0 failures' } }),
+    'passed',
+  );
+  assert.equal(
+    resultStatus({ result: { isError: false, output: '1 example, 0 failures' } }),
+    'passed',
+  );
 });
 
 test('test claim contradicted by a failing test run is high severity', () => {

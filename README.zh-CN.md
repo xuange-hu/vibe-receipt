@@ -15,10 +15,12 @@ git clone https://github.com/xuange-hu/vibe-receipt.git
 cd vibe-receipt
 
 # 1. 运行内置演示（合成数据，已明确标注）
-node bin/vibe-receipt.js --demo
+node bin/vibe-receipt.js --demo           # Claude Code 会话 → FLAGGED
+node bin/vibe-receipt.js --demo codex     # Codex 会话 → VERIFIED
 
 # 2. 生成可直接打开的单文件 HTML 小票
 node bin/vibe-receipt.js --demo --format html --out demo.html
+node bin/vibe-receipt.js --demo codex --format html --out demo-codex.html
 
 # 3. 让命令全局可用
 npm link
@@ -56,14 +58,16 @@ vibe-receipt --fail-on review                 # 有需要人工确认的问题�
 - **Claude Code**：`~/.claude/projects/<编码后的项目路径>/<会话>.jsonl`
 - **Codex CLI**：`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`；Codex 桌面端可能加密工具参数，这类调用会被计数并标注为"无法检查输入"
 - **这是启发式证据，不是正确性证明**：结论识别基于中英文句式规则，可能漏判或误判；测试结果根据工具返回的错误标记与常见失败模式推断；只能看到记录里的直接工具调用；Git 状态反映的是"现在"而不是会话结束时。
-- **尚未支持**：Cursor、Windsurf、Aider 等格式；尚未发布到 npm（请使用 clone + `npm link`）。
+- **尚未支持**：Cursor、Windsurf、Aider、OpenCode 等格式（当前 OpenCode 使用 SQLite 存储会话，尚无零依赖读取方案，不猜测实现）；尚未发布到 npm（请使用 clone + `npm link`）。
+
+两个已提交的渲染示例：[`examples/demo-receipt.html`](examples/demo-receipt.html)（Claude Code，FLAGGED）与 [`examples/demo-codex-receipt.html`](examples/demo-codex-receipt.html)（Codex，VERIFIED）。
 
 完整说明、对比表和开发方式见 [README.md](README.md)。
 
 ## 测试
 
 ```bash
-node --test   # 42 个测试，零依赖
+node --test   # 45 个测试（其中 1 个仅 POSIX，在 Windows 跳过），零依赖
 ```
 
 ## 许可证
