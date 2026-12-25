@@ -63,7 +63,7 @@ vibe-receipt --fail-on review                 # 有需要人工确认的问题�
 ## 测试
 
 ```bash
-node --test   # 41 个测试，零依赖
+node --test   # 42 个测试，零依赖
 ```
 
 ## 许可证
