@@ -1,5 +1,8 @@
 # vibe-receipt
 
+
+[![CI](https://github.com/xuange-hu/vibe-receipt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xuange-hu/vibe-receipt/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/xuange-hu/vibe-receipt)](https://github.com/xuange-hu/vibe-receipt/releases)
+
 **A receipt for what your AI coding agent actually did.**
 
 Your agent said _"All tests pass."_ Did it? `vibe-receipt` reads your local Claude Code / Codex session transcript, turns it into an itemized receipt, and checks every test, commit and file-change claim against what the transcript — and your git working tree — can actually prove.
