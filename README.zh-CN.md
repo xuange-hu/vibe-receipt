@@ -38,6 +38,8 @@ vibe-receipt --format md                      # 贴到 PR 里的 Markdown
 vibe-receipt --fail-on review                 # 有需要人工确认的问题时退出码为 2
 ```
 
+`--open` 仅对 `--format html` 生效：Windows 通过 `explorer.exe` 直接传参打开（不经过 `cmd.exe`，路径中的空格、`&` 不会被当成 shell 语法；已在 Windows 11 实测含空格与 `&` 的路径）；macOS 调用 `open`；Linux 调用 `xdg-open`（缺失时会打印文件路径供手动打开）。打开失败不会影响小票写入与退出码。
+
 ## 它会检查什么
 
 - 声称测试通过，但整个会话没跑过测试命令（高）

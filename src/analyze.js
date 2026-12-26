@@ -122,12 +122,12 @@ export function isTestCommand(command) {
   const c = String(command || '');
   if (!c) return false;
   return (
-    /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b/i.test(c) ||
+    /\b(?:npm|pnpm|yarn|bun)\b[^\n;&|]*\s(?:run\s+)?test\b/i.test(c) ||
     /\b(?:npx\s+)?(?:vitest|jest|mocha|ava|playwright\s+test)\b/i.test(c) ||
     /\bnode\s+--test\b/i.test(c) ||
-    /\b(?:python3?\s+-m\s+)?(?:pytest|unittest)\b/i.test(c) ||
-    /\bcargo\s+(?:nextest\s+run|test)\b|\bgo\s+test\b|\bdotnet\s+test\b|\bctest\b|\bdeno\s+test\b/i.test(c) ||
-    /\bmvn\s+(?:-\S+\s+)*(?:test|verify)\b|\bgradle\w*\s+test\b|\bmake\s+test\b/i.test(c) ||
+    /\b(?:(?:uv|poetry|pdm|hatch)\s+run\s+)?(?:python3?\s+-m\s+)?(?:pytest|unittest)\b|\b(?:tox|nox)\b|\bhatch\s+run\s+test\b/i.test(c) ||
+    /\bcargo\s+(?:nextest\s+run|test)\b|\bgo\s+test\b|\bdotnet\s+test\b|\bctest\b|\bdeno\s+test\b|\bbazel\s+test\b/i.test(c) ||
+    /\bmvn\s+(?:-\S+\s+)*(?:test|verify)\b|\bgradle\w*\s+test\b|\bmake\s+test\b|\b(?:nx|turbo)\s+(?:run\s+)?test\b/i.test(c) ||
     /\bphpunit\b|\brspec\b|\bmix\s+test\b|\bswift\s+test\b|\bphp\s+artisan\s+test\b/i.test(c)
   );
 }
@@ -138,9 +138,9 @@ export function isVerificationCommand(command) {
   if (!c) return false;
   return (
     /\btsc\b/.test(c) ||
-    /\btypecheck\b|\btype-check\b|\beslint\b|\bbiome\s+(?:check|ci)\b|\bruff\s+check\b|\bflake8\b|\bmypy\b|\bpyright\b|\bprettier\s+--check\b|\bblack\s+--check\b|\bdeno\s+check\b/i.test(c) ||
+    /\btypecheck\b|\btype-check\b|\beslint\b|\bbiome\s+(?:check|ci)\b|\bruff\s+(?:check|format\s+--check)\b|\bflake8\b|\bmypy\b|\bpyright\b|\bprettier\s+--check\b|\bblack\s+--check\b|\bdeno\s+check\b|\bshellcheck\b|\bgolangci-lint\b/i.test(c) ||
     /\bcargo\s+(?:check|clippy|build)\b|\bgo\s+(?:vet|build)\b/i.test(c) ||
-    /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:build|lint|typecheck|type-check|check|format:check)\b/i.test(c) ||
+    /\b(?:npm|pnpm|yarn|bun)\b[^\n;&|]*\s(?:run\s+)?(?:build|lint|typecheck|type-check|check|format:check)\b/i.test(c) ||
     /\bmake\s+(?:build|check|lint)\b|\bgradle\w*\s+(?:build|check)\b|\bmvn\s+(?:verify|check|package)\b/i.test(c)
   );
 }
@@ -205,32 +205,45 @@ export function extractMutations(session) {
 
 export function normalizeRelPath(rawPath, cwd) {
   if (rawPath === null || rawPath === undefined) return '';
-  let raw = String(rawPath).trim().replace(/^["'`]+|["'`]+$/g, '');
+  const raw = String(rawPath).trim().replace(/^["'`]+|["'`]+$/g, '');
   if (!raw) return '';
   const posixRaw = toPosix(raw);
-  if (cwd) {
-    const cwdPosix = toPosix(path.resolve(cwd)).replace(/\/+$/, '');
-    const isAbs = /^[A-Za-z]:\//.test(posixRaw) || posixRaw.startsWith('/');
-    if (isAbs) {
-      // Resolve ".." segments before comparing with the project root, otherwise
-      // "/project/../etc/passwd" would be misreported as a path inside the project.
-      let resolved = posixRaw;
+  const isDrive = /^[A-Za-z]:\//.test(posixRaw);
+  const isUnc = /^\/\/[^/]+\/[^/]+/.test(posixRaw);
+  const rawIsWindows = isDrive || isUnc;
+  const rawIsAbs = rawIsWindows || posixRaw.startsWith('/');
+  if (cwd && rawIsAbs) {
+    const cwdPosix = toPosix(String(cwd).trim()).replace(/\/+$/, '');
+    const cwdIsWindows = /^[A-Za-z]:\//.test(cwdPosix) || /^\/\/[^/]+\/[^/]+/.test(cwdPosix);
+    if (rawIsWindows && cwdIsWindows) {
+      // Resolve Windows paths with path.win32 so the result is identical on Windows, macOS and Linux,
+      // and so drive letters are compared case-insensitively (C:\ vs c:\).
       try {
-        resolved = toPosix(path.resolve(raw));
+        const resolved = path.win32.resolve(posixRaw.replace(/\//g, '\\'));
+        const root = path.win32.resolve(cwdPosix.replace(/\//g, '\\')).replace(/[\\/]+$/, '');
+        const prefix = root.toLowerCase() + '\\';
+        if (resolved.toLowerCase().startsWith(prefix)) {
+          return toPosix(resolved.slice(prefix.length));
+        }
+        return toPosix(path.win32.relative(root, resolved)) || '.';
       } catch {
-        // Keep the raw POSIX form when the platform cannot resolve it.
-      }
-      const prefix = cwdPosix.toLowerCase() + '/';
-      if (resolved.toLowerCase().startsWith(prefix)) {
-        return resolved.slice(prefix.length);
-      }
-      try {
-        const rel = toPosix(path.relative(path.resolve(cwd), resolved));
-        return rel || '.';
-      } catch {
-        return resolved;
+        return posixRaw;
       }
     }
+    if (!rawIsWindows && !cwdIsWindows) {
+      // Resolve ".." segments before comparing with the project root, otherwise
+      // "/project/../etc/passwd" would be misreported as a path inside the project.
+      try {
+        const resolved = path.posix.resolve(posixRaw);
+        const root = path.posix.resolve(cwdPosix);
+        const prefix = root + '/';
+        if (resolved.startsWith(prefix)) return resolved.slice(prefix.length);
+        return path.posix.relative(root, resolved) || '.';
+      } catch {
+        return posixRaw;
+      }
+    }
+    // Mixed path styles (a POSIX path in a Windows session or vice versa): keep the lexical form.
   }
   const normalized = path.posix.normalize(posixRaw);
   return normalized.replace(/^\.\//, '');
@@ -240,12 +253,35 @@ export function isOutsideProject(rawPath, cwd) {
   if (!cwd || !rawPath) return false;
   const raw = String(rawPath).trim().replace(/^["'`]+|["'`]+$/g, '');
   if (!raw) return false;
-  const looksAbsolute = /^[A-Za-z]:[\\/]/.test(raw) || raw.startsWith('/');
+  const posixRaw = toPosix(raw);
+  const rawIsWindows = /^[A-Za-z]:\//.test(posixRaw) || /^\/\/[^/]+\/[^/]+/.test(posixRaw);
+  const looksAbsolute = rawIsWindows || posixRaw.startsWith('/');
   const looksParentRelative = /^\.\.(?:[\\/]|$)/.test(raw);
   if (!looksAbsolute && !looksParentRelative) return false;
+  const cwdPosix = toPosix(String(cwd).trim());
+  const cwdIsWindows = /^[A-Za-z]:\//.test(cwdPosix) || /^\/\/[^/]+\/[^/]+/.test(cwdPosix);
   try {
-    const rel = path.relative(path.resolve(cwd), path.resolve(cwd, raw));
-    return rel.startsWith('..') || path.isAbsolute(rel);
+    if (looksAbsolute && rawIsWindows) {
+      if (!cwdIsWindows) return true;
+      const rel = path.win32.relative(
+        path.win32.resolve(cwdPosix.replace(/\//g, '\\')),
+        path.win32.resolve(posixRaw.replace(/\//g, '\\')),
+      );
+      return rel === '..' || rel.startsWith('..\\') || path.win32.isAbsolute(rel);
+    }
+    if (looksAbsolute) {
+      if (cwdIsWindows) return true;
+      const rel = path.posix.relative(path.posix.resolve(cwdPosix), path.posix.resolve(posixRaw));
+      return rel === '..' || rel.startsWith('../') || path.posix.isAbsolute(rel);
+    }
+    if (cwdIsWindows) {
+      const base = path.win32.resolve(cwdPosix.replace(/\//g, '\\'));
+      const rel = path.win32.relative(base, path.win32.resolve(base, posixRaw.replace(/\//g, '\\')));
+      return rel === '..' || rel.startsWith('..\\') || path.win32.isAbsolute(rel);
+    }
+    const base = path.posix.resolve(cwdPosix);
+    const rel = path.posix.relative(base, path.posix.resolve(base, posixRaw));
+    return rel === '..' || rel.startsWith('../') || path.posix.isAbsolute(rel);
   } catch {
     return false;
   }
@@ -314,7 +350,7 @@ function extractClaimedPaths(sentence) {
   const backticks = sentence.matchAll(/`([^`\n]{2,120})`/g);
   for (const match of backticks) add(match[1]);
   const barePaths = sentence.matchAll(
-    /(?:^|[\s(])((?:[A-Za-z]:[\\/]|\.{1,2}[\\/])?[\w.@-]+(?:[\\/][\w.@-]+)+(?:\.[A-Za-z0-9]{1,8})?)/g,
+    /(?:^|[\s(])((?:\\\\[^\\/\s]+[\\/][^\\/\s]+[\\/]|[A-Za-z]:[\\/]|\.{1,2}[\\/])?[\w.@-]+(?:[\\/][\w.@-]+)+(?:\.[A-Za-z0-9]{1,8})?)/g,
   );
   for (const match of barePaths) add(match[1]);
   const bareFiles = sentence.matchAll(/(?:^|[\s(])([\w.-]+\.[A-Za-z][A-Za-z0-9]{0,7})(?=$|[\s,.;:)!?])/g);

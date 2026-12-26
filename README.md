@@ -118,6 +118,15 @@ Usage: vibe-receipt [session.jsonl] [options]
 
 Exit codes: `0` success, `1` usage/runtime error, `2` `--fail-on` threshold reached or `--verify` failed.
 
+### Opening the receipt (`--open`)
+
+`--open` applies to `--format html` and is best-effort:
+
+- **Windows**: launches `explorer.exe` with the output path as a single argument (never through `cmd.exe`), so spaces, `&` and `^` in the path are not interpreted as shell syntax. Verified on Windows 11 with paths containing spaces and `&`.
+- **macOS**: runs `open <file>`.
+- **Linux**: runs `xdg-open <file>` (from `xdg-utils`). If it is missing, the CLI prints the path to open manually.
+- If the browser cannot be launched, the receipt is still written and the CLI prints its path; `--open` never changes the exit code.
+
 ### A 30-second demo
 
 ```bash
