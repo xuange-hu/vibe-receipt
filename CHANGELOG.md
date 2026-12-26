@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-26
+
+### Added
+
+- Secret detection now also covers Stripe (`sk_live_`/`rk_live_`/test) keys, npm tokens, GitLab `glpat-` tokens, SendGrid API keys, and Slack `xoxs-` tokens; all are redacted in every output field.
+
+### Changed
+
+- Refreshed `docs/screenshot.jpg` from the 0.2.x demo receipt, and regenerated both demo HTML files for 0.2.1.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

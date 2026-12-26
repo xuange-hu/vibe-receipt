@@ -67,7 +67,7 @@ vibe-receipt --fail-on review                 # 有需要人工确认的问题�
 ## 测试
 
 ```bash
-node --test   # 45 个测试（其中 1 个仅 POSIX，在 Windows 跳过），零依赖
+node --test   # 46 个测试（其中 1 个仅 POSIX，在 Windows 跳过），零依赖
 ```
 
 ## 许可证

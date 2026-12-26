@@ -44,7 +44,11 @@ const SECRET_PATTERNS = [
   { kind: 'GitHub fine-grained token', re: /\bgithub_pat_[A-Za-z0-9_]{30,}\b/g },
   { kind: 'AWS access key id', re: /\bAKIA[0-9A-Z]{16}\b/g },
   { kind: 'Google API key', re: /\bAIza[0-9A-Za-z_-]{35}\b/g },
-  { kind: 'Slack token', re: /\bxox[abpr]-[A-Za-z0-9-]{10,}\b/g },
+  { kind: 'Slack token', re: /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g },
+  { kind: 'Stripe API key', re: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{20,}\b/g },
+  { kind: 'npm token', re: /\bnpm_[A-Za-z0-9]{30,}\b/g },
+  { kind: 'GitLab token', re: /\bglpat-[A-Za-z0-9_-]{20,}\b/g },
+  { kind: 'SendGrid API key', re: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g },
   { kind: 'Private key block', re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/g },
 ];
 

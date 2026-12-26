@@ -320,6 +320,30 @@ test('secret-like strings are detected, redacted and never echoed in full', () =
   assert.ok(serialized.includes('[REDACTED]'));
 });
 
+test('additional provider token shapes are detected and redacted', () => {
+  // Built at runtime so this source file never contains a credential-shaped literal.
+  const stripe = ['sk', 'live', 'FAKEONLY0123456789abcdef'].join('_');
+  const npmToken = ['npm', 'FAKEONLY0123456789abcdefghijklmnop'].join('_');
+  const gitlab = ['glpat', 'FAKEONLY0123456789abcdef'].join('-');
+  const session = makeSession({
+    toolCalls: [
+      bashCall('b1', `echo ${stripe}`, 'passed', at(1)),
+      bashCall('b2', `echo ${npmToken}`, 'passed', at(2)),
+      bashCall('b3', `echo ${gitlab}`, 'passed', at(3)),
+    ],
+  });
+  const receipt = analyzeSession(session);
+  const titles = receipt.flags.filter((f) => f.id.startsWith('secret-')).map((f) => f.title);
+  assert.equal(titles.length, 3);
+  assert.ok(titles.some((t) => /Stripe API key/.test(t)));
+  assert.ok(titles.some((t) => /npm token/.test(t)));
+  assert.ok(titles.some((t) => /GitLab token/.test(t)));
+  const serialized = JSON.stringify(receipt);
+  for (const secret of [stripe, npmToken, gitlab]) {
+    assert.ok(!serialized.includes(secret), 'full secret must not appear in the receipt');
+  }
+});
+
 test('writes outside the project directory are flagged', () => {
   const session = makeSession({
     toolCalls: [
