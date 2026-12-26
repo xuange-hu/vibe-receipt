@@ -33,6 +33,7 @@ vibe-receipt                                  # 自动找当前目录最近的�
 vibe-receipt --list                           # 列出最近的 Claude Code / Codex 会话
 vibe-receipt ~/.claude/projects/-home-me-app/xxxx.jsonl
 vibe-receipt --format html --out receipt.html # 可分享的单文件报告
+vibe-receipt --format html --share --out share.html  # 分享版：隐藏用户名、绝对路径、prompt 原文
 vibe-receipt --format md                      # 贴到 PR 里的 Markdown
 vibe-receipt --fail-on review                 # 有需要人工确认的问题时退出码为 2
 ```
@@ -55,6 +56,7 @@ vibe-receipt --fail-on review                 # 有需要人工确认的问题�
 ## 支持范围与重要限制
 
 - **仅限本地**：只读取本地会话文件和只读 Git 命令，不发任何网络请求；HTML 报告无脚本、无外部资源，带严格 CSP，所有文本做 HTML 转义。
+- **分享版（`--share`）**：用户名、家目录、绝对路径、邮箱与密钥替换为占位符（`<project>`、`<path>/file.js`、`<home>`、`<user>`、`<email>`）；prompt 原文与会话标题默认隐藏，加 `--include-prompts` 可保留（路径与用户名仍脱敏）；相对路径（如 `src/cart.js`）保持不变。分享版会为脱敏后的副本重新计算密封值，因此与私有原件的摘要不同。它是一层安全网而非绝对保证，发布前请先读一遍输出。
 - **Claude Code**：`~/.claude/projects/<编码后的项目路径>/<会话>.jsonl`
 - **Codex CLI**：`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`；Codex 桌面端可能加密工具参数，这类调用会被计数并标注为"无法检查输入"
 - **这是启发式证据，不是正确性证明**：结论识别基于中英文句式规则，可能漏判或误判；测试结果根据工具返回的错误标记与常见失败模式推断；只能看到记录里的直接工具调用；Git 状态反映的是"现在"而不是会话结束时。

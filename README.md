@@ -83,6 +83,9 @@ vibe-receipt ~/.claude/projects/-home-me-app/6a1f....jsonl
 # Shareable single-file HTML receipt
 vibe-receipt --format html --out receipt.html
 
+# Redacted copy for posting in an issue or chat (hides usernames, absolute paths, prompts)
+vibe-receipt --format html --share --out share.html
+
 # PR-ready Markdown
 vibe-receipt --format md
 
@@ -103,6 +106,8 @@ Usage: vibe-receipt [session.jsonl] [options]
       --repo <dir>       Repository to cross-check (default: the session's cwd)
       --no-git           Skip the git working-tree cross-check
       --open             Open the HTML receipt in your browser
+      --share            Redact usernames, absolute paths, emails and prompts for sharing
+      --include-prompts  With --share, keep prompt text (usernames/paths still redacted)
       --fail-on <level>  Exit 2 when the verdict reaches "review" or "flagged"
       --verify <file>    Verify the SHA-256 seal of an exported JSON receipt
       --no-color         Disable ANSI colors
@@ -175,8 +180,9 @@ All checks are deterministic and every finding cites the evidence it was based o
 - **Local only.** The tool reads transcript files and runs read-only `git` commands. It never makes network requests.
 - **Generated HTML is self-contained.** No scripts, no external assets, a strict `Content-Security-Policy` (`default-src 'none'`), and every transcript string is HTML-escaped.
 - **Secrets are redacted deep.** Credential-like matches are masked in every rendered section and in the JSON receipt, not just in the flag that reports them.
+- **Share mode (`--share`).** Produces a copy with usernames, home directories, absolute paths, email addresses and secrets replaced by placeholders (`<project>`, `<path>/file.js`, `<home>`, `<user>`, `<email>`). Prompt text and the session title are hidden by default; add `--include-prompts` to keep them (paths and usernames are still redacted). Relative paths such as `src/cart.js` stay readable. Share mode recomputes the seal for the redacted copy, so its digest differs from the private original. It is a safety net, not a guarantee — read the output before posting.
 - **Seal, not signature.** `--verify` recomputes a SHA-256 digest over the canonical JSON. It catches accidental edits; it cannot stop someone from forging a new receipt. Treat it as tamper-evidence, not proof of authorship.
-- **Review before sharing.** A transcript can contain proprietary code, prompts, paths and secrets. The HTML footer says so, too.
+- **Review before sharing.** A transcript can contain proprietary code, prompts, paths and secrets. The HTML footer says so, too. For bug reports, follow the [desensitized sample checklist](docs/desensitized-samples.md).
 
 ## Limitations
 

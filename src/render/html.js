@@ -272,6 +272,8 @@ tr:last-child td{border-bottom:none;}
 .seal{background:#f4efe2;border:1px dashed var(--line);border-radius:6px;padding:9px 11px;font-size:11.5px;word-break:break-all;}
 .seal b{letter-spacing:.08em;}
 .footnote{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6;}
+.share-note{margin:12px 0 0;padding:8px 11px;border:1px dashed #9bb4d6;background:#f2f6fc;color:#274a7a;border-radius:5px;font-size:11.5px;line-height:1.5;}
+.share-note b{letter-spacing:.1em;}
 @media (max-width:720px){
   body{padding:14px 8px 40px;}
   .paper{padding:20px 16px 18px;border-radius:8px;}
@@ -298,6 +300,9 @@ export function renderHtml(receipt) {
   const c = receipt.verdict.counts;
   const score = receipt.verdict.evidenceScore;
   const title = `Vibe Receipt · ${s.sessionId}`;
+  const shareNote = receipt.share?.redacted
+    ? `<div class="share-note"><b>SHARE MODE</b> · usernames, absolute paths, emails and secrets are redacted; prompt text is ${receipt.share.promptsIncluded ? 'included (paths still redacted)' : 'hidden'}. The seal below was recomputed for this copy.</div>`
+    : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -316,6 +321,7 @@ export function renderHtml(receipt) {
     <div class="stamp ${status}">${e(VERDICT_LABELS[receipt.verdict.status] || 'UNKNOWN')}</div>
   </header>
   <div class="barcode" aria-hidden="true"></div>
+  ${shareNote}
   ${renderMeta(receipt)}
   <div class="verdict ${status}">
     <div class="verdict-main">

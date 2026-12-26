@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { analyzeSession, verifyReceipt } from './analyze.js';
 import { inspectRepo } from './git.js';
 import { findLatestSessionForCwd, listSessions, parseSessionFile } from './parse/index.js';
+import { redactReceiptForShare } from './share.js';
 import { renderHtml } from './render/html.js';
 import { renderMarkdown } from './render/markdown.js';
 import { renderText } from './render/text.js';
@@ -45,11 +46,15 @@ export function parseArgs(argv) {
     help: false,
     version: false,
     session: null,
+    share: false,
+    includePrompts: false,
   };
 
   const valueOf = (index, flag) => {
     const next = argv[index + 1];
-    if (next === undefined || next.startsWith('-')) throw new CliError(`Option ${flag} requires a value.`);
+    if (next === undefined || (next.startsWith('-') && next !== '-')) {
+      throw new CliError(`Option ${flag} requires a value.`);
+    }
     return next;
   };
 
@@ -73,6 +78,8 @@ export function parseArgs(argv) {
       opts.demo = value;
     } else if (arg === '--no-git') opts.noGit = true;
     else if (arg === '--open') opts.open = true;
+    else if (arg === '--share') opts.share = true;
+    else if (arg === '--include-prompts') opts.includePrompts = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
     else if (arg === '--version' || arg === '-v') opts.version = true;
     else if (arg === '--no-color') opts.color = false;
@@ -108,6 +115,12 @@ export function parseArgs(argv) {
   if (opts.failOn && !FAIL_LEVELS.includes(opts.failOn)) {
     throw new CliError(`Unsupported --fail-on level "${opts.failOn}". Choose review or flagged.`);
   }
+  if (opts.includePrompts && !opts.share) {
+    throw new CliError('--include-prompts requires --share.');
+  }
+  if (opts.share && (opts.list || opts.verify)) {
+    throw new CliError('--share cannot be combined with --list or --verify.');
+  }
   return opts;
 }
 
@@ -128,6 +141,8 @@ OPTIONS
       --repo <dir>       Repository to cross-check against (default: session cwd)
       --no-git           Skip the git working-tree cross-check
       --open             Open the generated HTML receipt in the default browser
+      --share            Redact usernames, absolute paths, emails and prompts for sharing
+      --include-prompts  With --share, keep prompt text (usernames/paths still redacted)
       --fail-on <level>  Exit with code 2 if the verdict reaches review or flagged
       --verify <file>    Verify the SHA-256 seal of an exported JSON receipt
       --no-color         Disable ANSI colors in text output
@@ -140,6 +155,7 @@ EXAMPLES
   vibe-receipt --list                           Show recent sessions
   vibe-receipt ~/.claude/projects/-my-app/abc.jsonl
   vibe-receipt --format html --out receipt.html
+  vibe-receipt --format html --share --out share.html   Redacted copy for sharing
   vibe-receipt --format md --fail-on flagged    Use in CI / pre-push checks
 
 EXIT CODES
@@ -311,6 +327,9 @@ export function main(argv, io = {}) {
   let receipt;
   try {
     receipt = analyzeSession(session, { repoState, toolVersion: getVersion() });
+    if (opts.share) {
+      receipt = redactReceiptForShare(receipt, { includePrompts: opts.includePrompts });
+    }
   } catch (err) {
     stderr.write(`Error: failed to analyze session: ${err.message}\n`);
     return 1;

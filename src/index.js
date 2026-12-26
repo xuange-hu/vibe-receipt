@@ -11,6 +11,7 @@ export {
   redactSecret,
   SCHEMA,
 } from './analyze.js';
+export { redactReceiptForShare, redactShareText } from './share.js';
 export { inspectRepo } from './git.js';
 export {
   parseClaudeSession,

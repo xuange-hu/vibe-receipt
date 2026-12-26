@@ -262,7 +262,7 @@ function isPlaceholderSecret(match) {
   return /example|placeholder|your[_-]?|xxxx|dummy|sample|redacted|[<$]\{?/i.test(match);
 }
 
-function scrubSecrets(text) {
+export function scrubSecrets(text) {
   let out = String(text ?? '');
   for (const pattern of SECRET_PATTERNS) {
     pattern.re.lastIndex = 0;

@@ -31,6 +31,11 @@ export function renderMarkdown(receipt) {
   out.push(`## Vibe Receipt — ${VERDICT_LABEL[receipt.verdict.status]} (${receipt.verdict.evidenceScore}/100)`);
   out.push('');
   out.push(`> A receipt for what the AI agent actually did. Generated locally by ${receipt.generator.name} ${receipt.generator.version}.`);
+  if (receipt.share?.redacted) {
+    out.push(
+      `> **Share mode:** usernames, absolute paths, emails and secrets were redacted; prompt text is ${receipt.share.promptsIncluded ? 'included (paths still redacted)' : 'hidden'}. The seal was recomputed for this redacted copy.`,
+    );
+  }
   out.push('');
   out.push('| Field | Value |');
   out.push('| --- | --- |');

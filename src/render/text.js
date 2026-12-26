@@ -92,6 +92,11 @@ export function renderText(receipt, options = {}) {
   for (const [label, value] of meta) {
     lines.push(`  ${paint(COLORS.gray, label.padEnd(9))}${value}`);
   }
+  if (receipt.share?.redacted) {
+    lines.push(
+      `  ${paint(COLORS.gray, `SHARE MODE · usernames, absolute paths and secrets redacted · prompts ${receipt.share.promptsIncluded ? 'included' : 'hidden'}`)}`,
+    );
+  }
 
   lines.push('');
   const score = receipt.verdict.evidenceScore;
