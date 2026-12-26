@@ -73,7 +73,7 @@ section{margin-top:0;}
 .badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;text-align:center;padding:2px 6px;border-radius:3px;border:1px solid currentColor;line-height:1.5;white-space:nowrap;}
 .claim-supported,.cmd-passed{color:var(--green);background:#f0f8f3;}
 .claim-contradicted,.cmd-failed{color:var(--red);background:#fdf1ef;}
-.claim-unsupported{color:var(--amber);background:#fdf6ea;}
+.claim-unsupported,.claim-admitted{color:var(--amber);background:#fdf6ea;}
 .claim-unverified,.cmd-unknown{color:var(--muted);background:#f7f5ef;}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
 table{width:100%;border-collapse:collapse;font-size:12.5px;}
@@ -102,6 +102,8 @@ tr:last-child td{border-bottom:none;}
 .seal{background:#f4efe2;border:1px dashed var(--line);border-radius:6px;padding:9px 11px;font-size:11.5px;word-break:break-all;}
 .seal b{letter-spacing:.08em;}
 .footnote{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6;}
+.share-note{margin:12px 0 0;padding:8px 11px;border:1px dashed #9bb4d6;background:#f2f6fc;color:#274a7a;border-radius:5px;font-size:11.5px;line-height:1.5;}
+.share-note b{letter-spacing:.1em;}
 @media (max-width:720px){
   body{padding:14px 8px 40px;}
   .paper{padding:20px 16px 18px;border-radius:8px;}
@@ -130,6 +132,7 @@ tr:last-child td{border-bottom:none;}
     <div class="stamp verified">VERIFIED</div>
   </header>
   <div class="barcode" aria-hidden="true"></div>
+  
   <dl class="meta"><dt>Agent</dt><dd>codex (gpt-5.2-codex) · v0.42.0</dd><dt>Session</dt><dd>3d0c8b1e-5f42-4a7d-9c11-8e6b2f4a7d90</dd><dt>Project</dt><dd>/home/demo/acme-api</dd><dt>Branch</dt><dd>feat/coupon-helper</dd><dt>Title</dt><dd>(untitled session)</dd><dt>When</dt><dd>2026-12-23 19:02:00 → 19:02:40 · 40.0s</dd></dl>
   <div class="verdict verified">
     <div class="verdict-main">
@@ -206,9 +209,9 @@ tr:last-child td{border-bottom:none;}
 <li><span class="time">19:02:31</span><span class="ev ev-tool">tool</span><span class="ev-label">Bash: bash -lc npm test <span class="muted small">[passed]</span></span></li>
 <li><span class="time">19:02:40</span><span class="ev ev-message">message</span><span class="ev-label">Added `src/coupon.js` and `test/coupon.test.js`. All 5 tests pass.</span></li></ol></details>
   <footer class="foot">
-    <div class="seal"><b>SEAL</b> sha256:972b7a497257a49ca45cf081b8dc03ff0116dd190a01574ce127e22d3ab68a49</div>
+    <div class="seal"><b>SEAL</b> sha256:e620ca49ce8b06ad6693e5f5ae8ae8ac9c8c2c0fb1250ec118bab66d4b4ed787</div>
     <div class="footnote">
-      Generated locally by vibe-receipt 0.2.1 · no network requests · no data left this machine.<br>
+      Generated locally by vibe-receipt 0.3.0 · no network requests · no data left this machine.<br>
       Receipts are heuristic evidence, not proof of correctness. Sessions may contain code, prompts and secrets — review before sharing.
     </div>
   </footer>

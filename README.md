@@ -129,6 +129,10 @@ Exit codes: `0` success, `1` usage/runtime error, `2` `--fail-on` threshold reac
 
 ### A 30-second demo
 
+![vibe-receipt demo: terminal receipt, HTML receipt and the Codex demo](docs/demo.gif)
+
+*A 17-second GIF rendered from the real `--demo` output, the generated HTML receipt and `--demo codex` (synthetic fixtures only — no real paths, usernames or prompts).*
+
 ```bash
 node bin/vibe-receipt.js --demo
 node bin/vibe-receipt.js --demo --format html --out demo.html --open

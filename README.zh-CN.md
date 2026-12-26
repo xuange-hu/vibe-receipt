@@ -26,6 +26,10 @@ node bin/vibe-receipt.js --demo codex --format html --out demo-codex.html
 npm link
 ```
 
+![vibe-receipt 演示：终端小票、HTML 小票与 Codex 演示](docs/demo.gif)
+
+*17 秒演示 GIF，画面来自真实的 `--demo` 输出、生成的 HTML 小票与 `--demo codex`（仅合成数据，不含真实路径、用户名或 prompt）。*
+
 分析真实会话：
 
 ```bash

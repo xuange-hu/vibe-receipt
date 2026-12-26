@@ -4,6 +4,40 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- `--share` mode for posting a receipt in an issue or chat: usernames, home directories, absolute paths, email addresses and secrets are replaced with placeholders (`<project>`, `<path>/file.js`, `<home>`, `<user>`, `<email>`); relative paths stay readable. Prompt text and the session title are hidden by default; `--include-prompts` keeps them while still redacting usernames and paths. The seal is recomputed for the redacted copy, and HTML/Markdown/text outputs show a share-mode notice.
+- Failure admissions: when the assistant says something is still failing or could not be fixed (`I couldn't get the tests to pass`, `the build is still broken`, `测试仍然失败`, `未能修复`, …), the receipt records a `failure` claim and raises a medium `failure-admitted-unresolved` flag unless a later passing test/lint/build command resolves it.
+- `bench/benchmark.js` (`npm run bench`): zero-dependency benchmark for a synthetic 60 MB transcript and a 2,000-session store.
+- `docs/desensitized-samples.md`: checklist for collecting and redacting real-session samples for bug reports and regression tests.
+- A 17-second demo GIF (`docs/demo.gif`, 268 KB) rendered from the real `--demo` output, the generated HTML receipt and `--demo codex`.
+- Windows/UNC path regression tests and multi-line compound command tests.
+
+### Changed
+
+- Commit/push claims are now checked per action: a push claim needs `git push`, a commit claim needs `git commit`, and a PR claim needs `gh pr create`; a commit no longer satisfies a push claim. Git global flags (`git -C`, `git -c`, `--no-pager`) and multi-line `git commit …\n git push` commands are recognized. More phrasings are covered (`I've pushed …`, `the changes are committed and pushed`, `Opened PR #12`, `Changes pushed to GitHub`, `已推送至远程`, `提交完成`, `PR 已创建`).
+- Test runner failure detection now also covers Node's spec reporter (`✖`, `ℹ fail N`), Cargo `test result: FAILED`, `npm ERR!`, Python tracebacks, TypeScript `error TSxxxx:` and Vitest/Jest file summaries; clean `fail 0` summaries stay passing.
+- Test/verification command detection handles `pnpm -C <dir> test`, `uv/poetry/pdm run pytest`, `tox`, `nox`, `hatch run test`, `bazel test`, `nx`/`turbo` test, `ruff format --check`, `shellcheck` and `golangci-lint`, including multi-line compound commands.
+- Session listing (`--list` and auto-discovery) now stats all session files, sorts by mtime, and reads transcript headers lazily: `listSessions` only reads headers for the returned sessions, and auto-discovery stops at the first matching `cwd` instead of reading every header up front. Auto-discovery no longer ignores sessions beyond the newest 500.
+- `--out -` now works as documented (write to stdout).
+- The bundled Claude demo session has a title (`Fix cart total rounding bug`) so the screenshot and demo no longer show "(untitled session)".
+
+### Fixed
+
+- Windows drive paths (`C:\…`), UNC paths (`\\server\share\…`) and drive-letter case differences now normalize and compare identically on Windows, macOS and Linux (using `path.win32` for Windows-style paths), including `..` traversal and mixed-style comparisons. Claimed UNC paths are extracted and matched against edits.
+- README now documents the `--open` behavior on Windows (`explorer.exe`), macOS (`open`) and Linux (`xdg-open`), including failure handling.
+
+### Performance
+
+- JSONL parsing is streamed synchronously through a fixed 1 MB buffer (`src/parse/stream.js`) instead of `readFileSync` + `split`, so 50 MB+ transcripts do not allocate a full-file string and line array. Lines over 32 MB are skipped with a parse warning; the 256 MB file limit remains.
+- Measured locally (Windows 11, Node 24.18.0, Ryzen 9 7945HX): 60.1 MB synthetic transcript parsed in ~460 ms (~131 MB/s); `listSessions(limit=20)` over 2,000 sessions in ~58 ms; auto-discovery 35 ms for a recent project and ~2.8 s in the worst case (target session is the oldest of 2,000).
+
+### Tests
+
+- 67 automated tests (66 run on Windows; the POSIX-only path-alias test is skipped there), covering share-mode redaction, Windows/UNC paths, multi-line commands, batch-1 real-sample rules, streaming edge cases and large session stores.
+
 ## [0.2.1] - 2026-12-26
 
 ### Added

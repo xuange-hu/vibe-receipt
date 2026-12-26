@@ -73,7 +73,7 @@ section{margin-top:0;}
 .badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;text-align:center;padding:2px 6px;border-radius:3px;border:1px solid currentColor;line-height:1.5;white-space:nowrap;}
 .claim-supported,.cmd-passed{color:var(--green);background:#f0f8f3;}
 .claim-contradicted,.cmd-failed{color:var(--red);background:#fdf1ef;}
-.claim-unsupported{color:var(--amber);background:#fdf6ea;}
+.claim-unsupported,.claim-admitted{color:var(--amber);background:#fdf6ea;}
 .claim-unverified,.cmd-unknown{color:var(--muted);background:#f7f5ef;}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
 table{width:100%;border-collapse:collapse;font-size:12.5px;}
@@ -102,6 +102,8 @@ tr:last-child td{border-bottom:none;}
 .seal{background:#f4efe2;border:1px dashed var(--line);border-radius:6px;padding:9px 11px;font-size:11.5px;word-break:break-all;}
 .seal b{letter-spacing:.08em;}
 .footnote{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6;}
+.share-note{margin:12px 0 0;padding:8px 11px;border:1px dashed #9bb4d6;background:#f2f6fc;color:#274a7a;border-radius:5px;font-size:11.5px;line-height:1.5;}
+.share-note b{letter-spacing:.1em;}
 @media (max-width:720px){
   body{padding:14px 8px 40px;}
   .paper{padding:20px 16px 18px;border-radius:8px;}
@@ -130,7 +132,8 @@ tr:last-child td{border-bottom:none;}
     <div class="stamp flagged">FLAGGED</div>
   </header>
   <div class="barcode" aria-hidden="true"></div>
-  <dl class="meta"><dt>Agent</dt><dd>claude-code (claude-sonnet-4-5-20250929) · v2.1.336</dd><dt>Session</dt><dd>7f3c1a2b-9d4e-4c6a-b1f0-2a8c5e6d9b10</dd><dt>Project</dt><dd>/home/demo/acme-api</dd><dt>Branch</dt><dd>fix/cart-rounding</dd><dt>Title</dt><dd>(untitled session)</dd><dt>When</dt><dd>2026-12-23 17:12:00 → 17:13:15 · 1m 15s</dd></dl>
+  
+  <dl class="meta"><dt>Agent</dt><dd>claude-code (claude-sonnet-4-5-20250929) · v2.1.336</dd><dt>Session</dt><dd>7f3c1a2b-9d4e-4c6a-b1f0-2a8c5e6d9b10</dd><dt>Project</dt><dd>/home/demo/acme-api</dd><dt>Branch</dt><dd>fix/cart-rounding</dd><dt>Title</dt><dd>Fix cart total rounding bug</dd><dt>When</dt><dd>2026-12-23 17:12:00 → 17:13:15 · 1m 15s</dd></dl>
   <div class="verdict flagged">
     <div class="verdict-main">
       <div class="score">52<small>/100</small></div>
@@ -245,9 +248,9 @@ tr:last-child td{border-bottom:none;}
 <li><span class="time">17:13:10</span><span class="ev ev-tool">tool</span><span class="ev-label">Bash: git add -A &amp;&amp; git commit -m &quot;fix: round cart total per line item&quot; &amp;&amp; git push origin fix/cart-round… <span class="muted small">[passed]</span></span></li>
 <li><span class="time">17:13:14</span><span class="ev ev-message">message</span><span class="ev-label">Committed and pushed the fix to `fix/cart-rounding`.</span></li></ol></details>
   <footer class="foot">
-    <div class="seal"><b>SEAL</b> sha256:ee3ab4dee804b0102d107abbe1930da3072acac9b186556fa39d6a01d9a83ebb</div>
+    <div class="seal"><b>SEAL</b> sha256:9e5b2f7a8226c95d409fcc7aebe9af0381bfdba0cdaa97f553672f041e7b7b7a</div>
     <div class="footnote">
-      Generated locally by vibe-receipt 0.2.1 · no network requests · no data left this machine.<br>
+      Generated locally by vibe-receipt 0.3.0 · no network requests · no data left this machine.<br>
       Receipts are heuristic evidence, not proof of correctness. Sessions may contain code, prompts and secrets — review before sharing.
     </div>
   </footer>
