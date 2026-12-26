@@ -2,7 +2,7 @@
 
 **给你的 AI 编程助手开一张"小票"：它到底干了什么？**
 
-AI 助手说"测试全部通过"——真的跑过测试吗？说"已提交并推送"——命令记录在哪里？`vibe-receipt` 读取本机的 Claude Code / Codex 会话记录（JSONL），生成一份逐项可核对的小票，并把"测试通过 / 已提交 / 改了某文件"等结论和会话记录、Git 工作区逐一比对。
+AI 助手说"测试全部通过"——真的跑过测试吗？说"已提交并推送"——命令记录在哪里？`vibe-receipt` 读取本机的 Claude Code / Codex 会话记录（JSONL）或 Aider 聊天历史（Markdown），生成一份逐项可核对的小票，并把"测试通过 / 已提交 / 改了某文件"等结论和会话记录、Git 工作区逐一比对。
 
 零依赖、无钩子、无需配置、不联网。需要 Node.js 18+（Git 可选）。
 
@@ -33,14 +33,21 @@ npm link
 分析真实会话：
 
 ```bash
-vibe-receipt                                  # 自动找当前目录最近的会话
-vibe-receipt --list                           # 列出最近的 Claude Code / Codex 会话
+vibe-receipt                                  # 自动找当前目录最近的会话（Claude Code / Codex / Aider）
+vibe-receipt today                            # 汇总当天所有会话的结论与阻塞项
+vibe-receipt --list                           # 列出最近的 Claude Code / Codex / Aider 会话
 vibe-receipt ~/.claude/projects/-home-me-app/xxxx.jsonl
+vibe-receipt .aider.chat.history.md           # 分析 Aider Markdown 聊天记录
 vibe-receipt --format html --out receipt.html # 可分享的单文件报告
 vibe-receipt --format html --share --out share.html  # 分享版：隐藏用户名、绝对路径、prompt 原文
 vibe-receipt --format md                      # 贴到 PR 里的 Markdown
 vibe-receipt --fail-on review                 # 有需要人工确认的问题时退出码为 2
+vibe-receipt today --format md --fail-on flagged  # 每日汇总门禁（可放定时任务）
 ```
+
+`today` 按本地日期汇总当天最后修改的会话：`--format md` 输出表格与阻塞项列表，`--format json`（`schema: vibe-receipt/today/v1`）供脚本使用，`--date YYYY-MM-DD` 指定日期，`--fail-on review|flagged` 在任一当天会话达到阈值时退出码为 2，`--demo` 用内置合成会话演示。该子命令只分析转录，不检查 Git 工作区。
+
+CI 与 pre-push 示例见 [`examples/`](examples/README.md)（最小 GitHub Actions workflow、POSIX/PowerShell 钩子，以及"何时不应阻断 CI"）。
 
 `--open` 仅对 `--format html` 生效：Windows 通过 `explorer.exe` 直接传参打开（不经过 `cmd.exe`，路径中的空格、`&` 不会被当成 shell 语法；已在 Windows 11 实测含空格与 `&` 的路径）；macOS 调用 `open`；Linux 调用 `xdg-open`（缺失时会打印文件路径供手动打开）。打开失败不会影响小票写入与退出码。
 
@@ -66,8 +73,10 @@ vibe-receipt --fail-on review                 # 有需要人工确认的问题�
 - **分享版（`--share`）**：用户名、家目录、绝对路径、邮箱与密钥替换为占位符（`<project>`、`<path>/file.js`、`<home>`、`<user>`、`<email>`）；prompt 原文与会话标题默认隐藏，加 `--include-prompts` 可保留（路径与用户名仍脱敏）；相对路径（如 `src/cart.js`）保持不变。分享版会为脱敏后的副本重新计算密封值，因此与私有原件的摘要不同。它是一层安全网而非绝对保证，发布前请先读一遍输出。
 - **Claude Code**：`~/.claude/projects/<编码后的项目路径>/<会话>.jsonl`
 - **Codex CLI**：`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`；Codex 桌面端可能加密工具参数，这类调用会被计数并标注为"无法检查输入"
+- **Aider**：仓库根目录的 `.aider.chat.history.md`；`> ` 用户消息、`#### ` 助手回复、代码块里的 `diff` / `bash` / 整文件编辑会被提取为编辑与命令。历史文件不记录每条消息时间和命令退出码，因此事件时间按消息顺序从头部时间起每秒递增重建，shell 命令结果记为"未知"（Aider 里"测试通过"的声称会显示为"未确认"而不是"已证实"）。
+- **OpenCode**：暂不支持。本机探查到其使用 SQLite（WAL、80 个迁移、`session_v2` / `session_message` / `session_part`），Node 18/20 无内置 SQLite，零依赖读取不可行；书面结论见 [`docs/opencode-decision.md`](docs/opencode-decision.md)，本机 schema 记录见 [`docs/opencode-sqlite-notes.md`](docs/opencode-sqlite-notes.md)。
 - **这是启发式证据，不是正确性证明**：结论识别基于中英文句式规则，可能漏判或误判；测试结果根据工具返回的错误标记与常见失败模式推断；只能看到记录里的直接工具调用；Git 状态反映的是"现在"而不是会话结束时。
-- **尚未支持**：Cursor、Windsurf、Aider、OpenCode 等格式（当前 OpenCode 使用 SQLite 存储会话，尚无零依赖读取方案，不猜测实现）；尚未发布到 npm（请使用 clone + `npm link`）。
+- **尚未支持**：Cursor、Windsurf、OpenCode 等格式；尚未发布到 npm（请使用 clone + `npm link`）。
 
 两个已提交的渲染示例：[`examples/demo-receipt.html`](examples/demo-receipt.html)（Claude Code，FLAGGED）与 [`examples/demo-codex-receipt.html`](examples/demo-codex-receipt.html)（Codex，VERIFIED）。
 
@@ -80,7 +89,7 @@ vibe-receipt --fail-on review                 # 有需要人工确认的问题�
 ## 测试
 
 ```bash
-node --test   # 67 个测试（其中 1 个仅 POSIX，在 Windows 跳过），零依赖
+node --test   # 73 个测试（其中 1 个仅 POSIX，在 Windows 跳过），零依赖
 npm run bench # 合成 60 MB 转录 + 2000 会话目录基准
 ```
 

@@ -181,7 +181,7 @@ test('prints a helpful error when no session exists and validates arguments', ()
   fs.mkdirSync(emptyCodex);
   const none = runCli([], { cwd: root, claudeDir: emptyClaude, codexDir: emptyCodex });
   assert.equal(none.status, 1);
-  assert.match(none.stderr, /No Claude Code or Codex session found/);
+  assert.match(none.stderr, /No Claude Code, Codex or Aider session found/);
   assert.match(none.stderr, /vibe-receipt --demo/);
 
   assert.equal(runCli(['--definitely-not-an-option']).status, 1);

@@ -1,7 +1,7 @@
 {
   "name": "vibe-receipt",
   "version": "0.3.0",
-  "description": "A receipt for what your AI coding agent actually did. Local-first, zero-dependency evidence checker for Claude Code and Codex sessions.",
+  "description": "A receipt for what your AI coding agent actually did. Local-first, zero-dependency evidence checker for Claude Code, Codex and Aider sessions.",
   "type": "module",
   "bin": {
     "vibe-receipt": "bin/vibe-receipt.js"
@@ -14,6 +14,7 @@
     "src",
     "fixtures",
     "docs",
+    "examples",
     "README.md",
     "README.zh-CN.md",
     "CHANGELOG.md",
@@ -35,6 +36,7 @@
     "ai-agent",
     "claude-code",
     "codex",
+    "aider",
     "receipt",
     "audit",
     "provenance",

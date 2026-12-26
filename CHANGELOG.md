@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Aider Markdown history** (`.aider.chat.history.md`): new parser (`src/parse/aider.js`) reads the header timestamp, `> ` user turns, `#### ` assistant turns, and fenced `diff` / `bash` / whole-file blocks. Diffs and whole-file blocks become edit mutations; shell blocks become commands whose result is `unknown` (the history does not store exit codes); per-event times are reconstructed in message order from the header time. Auto-discovery and `--list` include the Aider history in the current directory, and `detectFormat`/`parseSessionFile` accept it. Tests: `test/aider.test.js`.
+- **`vibe-receipt today`**: daily summary of every Claude Code, Codex and Aider session whose transcript was last modified on a local date (default today). Prints verdicts and blockers (`high`/`medium` flags) as text, Markdown or JSON (`schema: vibe-receipt/today/v1`); supports `--date YYYY-MM-DD`, `--fail-on review|flagged` and `--demo`. Transcript-only: Git is not inspected. Tests: `test/today.test.js`.
+- **`examples/`**: minimal GitHub Actions workflow (`examples/github-action.yml`, actions pinned to commit SHAs), POSIX and PowerShell pre-push hooks, and `examples/README.md` documenting when a receipt gate should and should not block CI. Linked from both READMEs.
+- **OpenCode research**: `docs/opencode-sqlite-notes.md` records the locally observed SQLite schema (WAL, 80 migrations, `session_v2` / `session_message` / `session_part`, row counts); `docs/opencode-decision.md` records the decision not to support OpenCode yet (no built-in SQLite on Node 18/20, unverified data shape) and the conditions for revisiting it.
+
+### Changed
+
+- `--list` and auto-discovery error messages now mention Aider; CLI help lists `today`, `--date` and Aider examples.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

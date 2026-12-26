@@ -1,0 +1,62 @@
+# Minimal vibe-receipt gate for agent-produced changes.
+#
+# Copy to .github/workflows/vibe-receipt.yml and adjust SESSION_FILE.
+# The job needs a transcript to analyze: commit a desensitized/synthetic fixture, or download
+# the session artifact produced by your agent job into SESSION_FILE before this step.
+# See examples/README.md for when NOT to block CI.
+
+name: vibe-receipt
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Check out vibe-receipt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: xuange-hu/vibe-receipt
+          path: .vibe-receipt
+          persist-credentials: false
+
+      - name: Generate receipt
+        env:
+          SESSION_FILE: fixtures/demo-claude-session.jsonl # replace with your transcript
+        run: |
+          node .vibe-receipt/bin/vibe-receipt.js "$SESSION_FILE" \
+            --no-git \
+            --format md \
+            --out vibe-receipt.md
+          node .vibe-receipt/bin/vibe-receipt.js "$SESSION_FILE" \
+            --no-git \
+            --format json \
+            --out vibe-receipt.json
+          cat vibe-receipt.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vibe-receipt
+          path: |
+            vibe-receipt.md
+            vibe-receipt.json
+
+      - name: Gate on high-severity findings
+        env:
+          SESSION_FILE: fixtures/demo-claude-session.jsonl
+        run: |
+          node .vibe-receipt/bin/vibe-receipt.js "$SESSION_FILE" --no-git --format md --fail-on flagged > /dev/null

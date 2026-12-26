@@ -3,10 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseClaudeSession } from './claude.js';
 import { parseCodexSession } from './codex.js';
+import { aiderCwd, aiderSessionId, isAiderHistoryFile, parseAiderSession } from './aider.js';
 import { sanitizeText } from '../util.js';
 
 export { parseClaudeSession } from './claude.js';
 export { parseCodexSession } from './codex.js';
+export { parseAiderSession, isAiderHistoryFile } from './aider.js';
+
+const AIDER_HISTORY_FILE = '.aider.chat.history.md';
 
 function readHeadLines(filePath, maxLines = 60) {
   let fd;
@@ -31,14 +35,16 @@ function readHeadLines(filePath, maxLines = 60) {
 }
 
 /**
- * Detect which agent produced a JSONL session file.
- * Returns 'claude-code' | 'codex' | null.
+ * Detect which agent produced a session file.
+ * Returns 'claude-code' | 'codex' | 'aider' | null.
  */
 export function detectFormat(filePath) {
+  if (isAiderHistoryFile(filePath)) return 'aider';
   const lines = readHeadLines(filePath);
   let sawClaudeShape = false;
   for (const line of lines) {
     if (!line.trim()) continue;
+    if (/^#\s*aider chat started at\s+\d{4}-\d{2}-\d{2}/i.test(line)) return 'aider';
     let entry;
     try {
       entry = JSON.parse(line);
@@ -78,8 +84,9 @@ export function parseSessionFile(filePath, options = {}) {
   const format = detectFormat(filePath);
   if (format === 'codex') return parseCodexSession(filePath, options);
   if (format === 'claude-code') return parseClaudeSession(filePath, options);
+  if (format === 'aider') return parseAiderSession(filePath, options);
   throw new Error(
-    `Unrecognized session format: ${filePath}. Expected a Claude Code or Codex JSONL transcript.`,
+    `Unrecognized session format: ${filePath}. Expected a Claude Code or Codex JSONL transcript, or an Aider Markdown chat history.`,
   );
 }
 
@@ -151,6 +158,9 @@ function walkJsonl(dir, maxFiles = 2000) {
 }
 
 function quickReadMeta(filePath, format) {
+  if (format === 'aider') {
+    return { cwd: aiderCwd(filePath), sessionId: aiderSessionId(filePath), model: '', branch: '' };
+  }
   const lines = readHeadLines(filePath, 40);
   let cwd = '';
   let sessionId = '';
@@ -233,9 +243,29 @@ function collectSessionFiles(options = {}) {
     }
   }
 
+  // Aider keeps its chat history inside each repository (".aider.chat.history.md"), so
+  // discovery only looks at directories the caller explicitly asks about.
+  const seenAider = new Set();
+  for (const dir of options.aiderDirs || []) {
+    if (!dir) continue;
+    const file = path.join(dir, AIDER_HISTORY_FILE);
+    if (seenAider.has(file)) continue;
+    seenAider.add(file);
+    let stat;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      continue;
+    }
+    if (!stat.isFile()) continue;
+    files.push({ path: file, agent: 'aider', mtime: stat.mtime, size: stat.size });
+  }
+
   files.sort((a, b) => b.mtime - a.mtime);
   return files;
 }
+
+export { collectSessionFiles };
 
 function sessionWithMeta(file) {
   const meta = quickReadMeta(file.path, file.agent);
@@ -272,7 +302,11 @@ function pathRelated(a, b) {
  */
 export function findLatestSessionForCwd(cwd, options = {}) {
   const target = path.resolve(cwd);
-  const files = collectSessionFiles(options);
+  const aliases = pathAliases(target);
+  const files = collectSessionFiles({
+    ...options,
+    aiderDirs: [...(options.aiderDirs || []), target, ...aliases],
+  });
 
   // Claude Code project directory names are an exact encoding of the cwd; use them as a fallback
   // for transcripts that do not include a cwd field in their first lines.

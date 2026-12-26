@@ -71,14 +71,18 @@ npm link
 Analyze a real session:
 
 ```bash
-# Latest Claude Code or Codex session for the current directory
+# Latest Claude Code, Codex or Aider session for the current directory
 vibe-receipt
 
-# List recent sessions from both agents
+# Summarize today's sessions, verdicts and blockers
+vibe-receipt today
+
+# List recent sessions from all agents
 vibe-receipt --list
 
-# Point at a specific transcript
+# Point at a specific transcript (JSONL, or an Aider Markdown history)
 vibe-receipt ~/.claude/projects/-home-me-app/6a1f....jsonl
+vibe-receipt .aider.chat.history.md
 
 # Shareable single-file HTML receipt
 vibe-receipt --format html --out receipt.html
@@ -99,9 +103,10 @@ vibe-receipt --fail-on review
 
 ```text
 Usage: vibe-receipt [session.jsonl] [options]
+       vibe-receipt today [--date YYYY-MM-DD] [--format text|md|json]
 
-  -l, --list             List recent Claude Code and Codex sessions
-  -f, --format <fmt>     text (default) | html | md | json
+  -l, --list             List recent Claude Code, Codex and Aider sessions
+  -f, --format <fmt>     text (default) | html | md | json   (today: text, md, json)
   -o, --out <file>       Write to a file ("-" for stdout; html defaults to vibe-receipt.html)
       --repo <dir>       Repository to cross-check (default: the session's cwd)
       --no-git           Skip the git working-tree cross-check
@@ -110,6 +115,7 @@ Usage: vibe-receipt [session.jsonl] [options]
       --include-prompts  With --share, keep prompt text (usernames/paths still redacted)
       --fail-on <level>  Exit 2 when the verdict reaches "review" or "flagged"
       --verify <file>    Verify the SHA-256 seal of an exported JSON receipt
+      --date <date>      With today: local date to summarize (YYYY-MM-DD, default today)
       --no-color         Disable ANSI colors
       --demo [agent]     Analyze a bundled synthetic demo session: claude (default) or codex
   -v, --version          Print version
@@ -142,6 +148,40 @@ node bin/vibe-receipt.js --verify demo.json
 ```
 
 Two rendered examples are committed: [`examples/demo-receipt.html`](examples/demo-receipt.html) (Claude Code, flagged) and [`examples/demo-codex-receipt.html`](examples/demo-codex-receipt.html) (Codex, verified).
+
+### Daily summary (`vibe-receipt today`)
+
+`vibe-receipt today` analyzes every Claude Code, Codex and Aider session whose transcript file
+was last modified on the given local date (default: today) and prints one table of verdicts and
+blockers. It is transcript-only: Git working trees are not inspected.
+
+```console
+$ vibe-receipt today --demo
+DAILY RECEIPT — 2026-12-27
+2 sessions · 1 verified · 0 review · 1 flagged · 3 blockers
+
+VERDICT   AGENT        SESSION   TESTS  TITLE
+FLAGGED   claude-code  7f3c1a2b  -      Fix cart total rounding bug
+    ! [HIGH] Tests claimed passing, but no test command was run
+    ! [MED] Claimed change to src/tax.js has no matching tool call
+    ! [MED] Edits were not followed by any verification command
+    cwd: /home/demo/acme-api
+VERIFIED  codex        3d0c8b1e  passed Add a coupon code validation helper in src/coupon.js with tests.
+    cwd: /home/demo/acme-api
+```
+
+- Blockers are `high` and `medium` flags; `--format md` renders a table plus a blocker list,
+  `--format json` (`schema: vibe-receipt/today/v1`) is meant for scripts.
+- `--date YYYY-MM-DD` picks another local day; `--fail-on review|flagged` exits `2` when any
+  session on that day reaches the threshold, so it can gate a scheduled job.
+- `--demo` summarizes the two bundled synthetic fixtures.
+
+### CI and pre-push examples
+
+Copy-ready examples live in [`examples/`](examples/README.md): a minimal GitHub Actions workflow
+and POSIX/PowerShell pre-push hooks. The same page lists **when not to block CI** — most
+importantly, when no transcript is available to the job, when using `--fail-on review` on every
+push, and never with unredacted real transcripts.
 
 ## What it checks
 
@@ -186,8 +226,14 @@ All checks are deterministic and every finding cites the evidence it was based o
 | Claude Code | `~/.claude/projects/<encoded-cwd>/<session>.jsonl` | Detects `user` / `assistant` events, tool calls and results, usage and `cost-state` totals |
 | Codex CLI | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | Detects `session_meta`, `turn_context`, messages, `shell` calls, `apply_patch`, token totals |
 | Codex desktop | Same rollout layout | The desktop client may store tool arguments as `encrypted_content`. Calls are counted and reported as opaque, but their inputs cannot be checked |
+| Aider | `.aider.chat.history.md` in the repository root | Markdown history: `# aider chat started at …` header, `> ` user turns, `#### ` assistant turns, fenced `diff` / `bash` / whole-file blocks. Diffs become edit mutations, shell blocks become commands with **unknown** results (the history does not store exit codes), and per-event times are reconstructed one second apart from the header time |
 
-`--list` scans both stores. Without a path argument, `vibe-receipt` picks the newest session whose recorded `cwd` matches the current directory (or an ancestor/descendant), including Claude Code's encoded project-directory fallback.
+`--list` scans the Claude Code and Codex stores plus `.aider.chat.history.md` in the current
+directory. Without a path argument, `vibe-receipt` picks the newest session whose recorded `cwd`
+matches the current directory (or an ancestor/descendant), including Claude Code's encoded
+project-directory fallback and the Aider history file. OpenCode is not supported yet; see
+[`docs/opencode-decision.md`](docs/opencode-decision.md) for the written decision and
+[`docs/opencode-sqlite-notes.md`](docs/opencode-sqlite-notes.md) for the observed SQLite schema.
 
 ## Performance
 
@@ -226,14 +272,15 @@ Read these before trusting a `VERIFIED` badge.
 - Only the direct transcript is inspected. Commands that hide work inside scripts, Makefiles, subagents or encrypted desktop payloads cannot be verified.
 - The git cross-check sees the repository **now**, not at session end. If you committed, amended or switched branches afterwards, line counts and drift flags reflect the current tree. A branch mismatch is reported and skips the disk comparison.
 - Token counts and cost appear only when the transcript records them (Claude Code `message.usage` / `cost-state`; Codex `token_count`). Costs are whatever the agent reported; they are not recomputed from a pricing table.
-- The CI workflow runs the suite on Node 18, 20 and 22 across Ubuntu and Windows (Actions pinned to commit SHAs). macOS was verified locally and in earlier CI runs, then dropped from the hosted matrix after GitHub repeatedly cancelled the macOS runner before it started on this account. Cursor, Windsurf, Aider, OpenCode and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
+- The CI workflow runs the suite on Node 18, 20 and 22 across Ubuntu and Windows (Actions pinned to commit SHAs). macOS was verified locally and in earlier CI runs, then dropped from the hosted matrix after GitHub repeatedly cancelled the macOS runner before it started on this account. Cursor, Windsurf, OpenCode and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
+- Aider history is Markdown, not structured JSONL: it records the session start time and message order but no per-message timestamps or command exit codes. Aider edits and shell blocks are extracted from fenced code blocks; a shell command's result is therefore `unknown`, and a "tests pass" claim in an Aider session shows up as *unconfirmed* rather than *supported*.
 
 Found a false positive or a missed claim pattern? Open an issue with a redacted transcript snippet — those make excellent regression tests.
 
 ## Development
 
 ```bash
-node --test          # 67 tests (one POSIX-only test is skipped on Windows), no dependencies
+node --test          # 73 tests (one POSIX-only test is skipped on Windows), no dependencies
 npm run bench        # synthetic 60 MB transcript + 2,000-session store benchmark
 npm run demo         # terminal receipt
 npm run demo:html    # examples/demo-receipt.html
