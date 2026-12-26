@@ -148,7 +148,8 @@ All checks are deterministic and every finding cites the evidence it was based o
 - Tests claimed passing, but no test command ran — **high**
 - Tests claimed passing, but the last test run failed — **high**
 - Tests passed before the final edit — **medium**
-- Commit / push / PR claimed, but no matching command (or it failed) — **medium / high**
+- Commit / push / PR claimed, checked per action: a push claim needs `git push`, a commit claim needs `git commit`, a PR claim needs `gh pr create` — **medium / high** when missing or failed
+- Agent admitted something is still failing / could not be fixed, with no later passing verification — **medium** (a later passing test, lint or build command resolves it)
 - File change claimed for a path no edit/write tool call touched — **medium**
 
 **Risk signals**
@@ -198,7 +199,7 @@ All checks are deterministic and every finding cites the evidence it was based o
 Read these before trusting a `VERIFIED` badge.
 
 - This is **heuristic evidence**, not proof of correctness. Claim detection uses sentence patterns (English and Chinese). Unusual phrasing can be missed, and a truthful summary that never mentions tests is simply not checked.
-- A `PASS` for a test run is inferred from the tool result's error flag and common failure markers. If your test runner prints an unrecognized failure format, the result may be classified as passed or unknown.
+- A `PASS` for a test run is inferred from the tool result's error flag and common failure markers (Jest/Vitest/Mocha summaries, Node's spec reporter `✖` / `ℹ fail`, Go `--- FAIL:`, pytest `FAILED`, RSpec `N failures`, Cargo `test result: FAILED`, `npm ERR!`, Python tracebacks, `error TSxxxx:`). If your test runner prints an unrecognized failure format, the result may be classified as passed or unknown.
 - Only the direct transcript is inspected. Commands that hide work inside scripts, Makefiles, subagents or encrypted desktop payloads cannot be verified.
 - The git cross-check sees the repository **now**, not at session end. If you committed, amended or switched branches afterwards, line counts and drift flags reflect the current tree. A branch mismatch is reported and skips the disk comparison.
 - Token counts and cost appear only when the transcript records them (Claude Code `message.usage` / `cost-state`; Codex `token_count`). Costs are whatever the agent reported; they are not recomputed from a pricing table.

@@ -21,8 +21,23 @@ const TEST_CLAIM_NEGATION =
   /(?:not\s+(?:yet\s+)?(?:run|ran|pass(?:ed|ing)?|verified|green)|haven'?t\s+(?:run|verified)|hasn'?t\s+(?:run|verified)|didn'?t\s+run|never\s+ran|without\s+(?:running|verifying)|unverified|not\s+all\s+(?:the\s+)?tests?\s+pass|[1-9]\d*\s+(?:failed|failing|failures?)|未通过|没有(?:运行|跑)|还没(?:有)?(?:运行|跑|验证)|未验证)/i;
 
 const COMMIT_CLAIM_RE =
-  /\b(?:i\s+)?(?:have\s+)?(?:just\s+)?(?:committed|pushed)\b(?:\s+(?:the\s+|all\s+|my\s+)?(?:changes?|it|them|code|fix(?:es)?|branch))?|\b(?:created|opened)\s+(?:a\s+)?(?:pull\s+request|PR)\b|\b(?:changes?|branch|code|fix(?:es)?|pull\s+request|PR)\s+(?:has|have|was|were)\s+(?:been\s+)?(?:committed|pushed|created|opened)\b|已(?:经)?(?:提交|推送)(?:了)?(?:代码|更改|修改|分支)?|已(?:经)?创建\s*(?:PR|Pull Request)/i;
-const COMMIT_NEGATION = /\b(?:not|never|haven'?t|hasn'?t|didn'?t|without)\b|未(?:提交|推送)|还没(?:有)?(?:提交|推送)/i;
+  /\b(?:(?:i|we)(?:\s+have|'ve)?\s+)?(?:just\s+|now\s+|successfully\s+)?(?:committed|pushed)\b(?:\s+(?:the\s+|all\s+|my\s+|this\s+|these\s+)?(?:changes?|it|them|code|fix(?:es)?|branch|commit|work))?|\b(?:created|opened)\s+(?:a\s+)?(?:pull\s+request|PR)\b|\b(?:changes?|branch|code|fix(?:es)?|commit|work|pull\s+request|PR)\s+(?:has|have|was|were|are|is)\s+(?:now\s+)?(?:been\s+)?(?:committed|pushed|created|opened)\b|\b(?:changes?|commits?|fix(?:es)?|code|branch)\s+(?:were\s+|are\s+|was\s+|have\s+been\s+|has\s+been\s+)?(?:pushed|committed)\b|\b(?:pull\s+request|PR)\s*(?:#\d+)?\s+(?:has|have|was|were|is|are)\s+(?:been\s+)?(?:created|opened)\b|(?:提交|推送)(?:完成|成功)|已(?:经)?(?:提交|推送)(?:了)?(?:代码|更改|修改|分支|至远程)?|已(?:经)?创建\s*(?:PR|Pull Request)|(?:PR|Pull Request)\s*(?:已|已经)?(?:创建|打开|提交)/i;
+const COMMIT_NEGATION =
+  /\b(?:not|never|haven'?t|hasn'?t|didn'?t|without)\b|\bnothing\s+(?:was\s+|has\s+been\s+)?(?:committed|pushed)\b|\bno\s+(?:changes?|commits?)\s+(?:were\s+|have\s+been\s+|are\s+)?(?:committed|pushed)\b|未(?:提交|推送)|还没(?:有)?(?:提交|推送)|尚未(?:提交|推送)|暂未(?:提交|推送)/i;
+
+const GIT_GLOBAL_OPTS = String.raw`(?:\s+(?:-C\s+(?:"[^"]*"|'[^']*'|\S+)|-c\s+\S+|--no-pager|--git-dir=\S+|--work-tree=\S+|--exec-path=\S+))*`;
+
+const FAILURE_ADMISSION_PATTERNS = [
+  /\b(?:the\s+)?(?:tests?|test\s+suite|suite|build|lint|type-?check|compilation|checks?)\s+(?:(?:is|are|were|was)\s+)?(?:still\s+)?(?:failing|broken)\b/i,
+  /\b[1-9]\d*\s+(?:tests?|specs?)\s+(?:are\s+|is\s+)?(?:still\s+)?fail(?:ing|ed|s)?\b/i,
+  /\b(?:i\s+|we\s+)?(?:couldn'?t|could\s+not|was\s+unable\s+to|were\s+unable\s+to|am\s+unable\s+to|are\s+unable\s+to|unable\s+to|failed\s+to)\s+(?:get\s+|make\s+)?(?:the\s+)?(?:tests?|build|lint|type-?check|fix|verify|pass|resolve|complete)\b/i,
+  /\b(?:i|we)\s+(?:didn'?t|did\s+not|haven'?t|have\s+not)\s+(?:finish|complete|fix)\b/i,
+  /\b(?:not\s+(?:yet\s+)?(?:fixed|resolved|passing|verified)|still\s+(?:failing|broken|not\s+(?:passing|fixed))|remains?\s+(?:broken|failing|unfixed|unresolved))\b/i,
+  /\b(?:failing|broken)\s+(?:tests?|build|checks?|suite)\b/i,
+  /(?:测试|构建|检查|类型检查)(?:仍然|依然|还是)?(?:失败|不通过|未通过|报错|挂)|(?:仍然|依然|还是)(?:失败|不通过|报错)|未能(?:通过|修复|完成|验证)|无法(?:通过|修复|运行)|没有(?:通过|修好)|尚未(?:通过|修复)|(?:还有|仍有)\s*\d*\s*(?:个)?(?:测试)?(?:失败|未通过)/,
+];
+const FAILURE_ADMISSION_SKIP =
+  /\b(?:no|zero|0|without)\s+(?:any\s+)?(?:failing|failed|broken|failures?|errors?|issues?)\b|\bnot\s+(?:failing|broken)\b|\bno\s+longer\s+(?:failing|broken)\b|^(?:if|when|unless|in\s+case)\b|\b(?:might|may)\s+be\s+(?:failing|broken)\b/i;
 
 const CHANGE_VERB_RE =
   /\b(?:created|added|wrote|updated|edited|modified|refactored|renamed|implemented|fixed|removed)\b|(?:创建|新增|修改|更新|编辑|重构|修复|删除)(?:了)?/i;
@@ -36,7 +51,7 @@ const NON_FILE_TOKENS = /^(?:e\.g|i\.e|etc|vs|dr|mr|mrs|ms|v\d+(?:\.\d+)*)$/i;
 const NON_FILE_JS_LIBS = /^(?:node|next|vue|react|three|d3|express|chart|alpine|angular|ember|backbone|socket|moment|day|lodash|underscore|jquery|p5|nuxt|nest|phoenix)\.js$/i;
 
 const TEST_FAILURE_RE =
-  /(?:^|\n)\s*(?:FAIL|FAILED)\b|---\s*FAIL\b|✗|✘|\bnot ok\b|\bAssertionError\b|\b[1-9]\d*\s+(?:failed|failing|failures?)\b|\b(?:failed|failures?)\s*[:=]\s*[1-9]\d*\b|\bProcess exited with code [1-9]\d*\b|\bExit code:? [1-9]\d*\b|\bexit code:? [1-9]\d*\b|\bcommand not found\b|\bENOENT\b/i;
+  /(?:^|\n)\s*(?:FAIL|FAILED)\b|---\s*FAIL\b|✗|✘|✖|\bnot ok\b|\bAssertionError\b|\b[1-9]\d*\s+(?:failed|failing|failures?)\b|\b(?:failed|failures?)\s*[:=]\s*[1-9]\d*\b|\bProcess exited with code [1-9]\d*\b|\bExit code:? [1-9]\d*\b|\bexit code:? [1-9]\d*\b|\bcommand not found\b|\bENOENT\b|\btest result:\s*FAILED\b|ℹ\s*fail\s+[1-9]\d*\b|(?:^|\n)\s*npm ERR!|\bTraceback \(most recent call last\):|\berror TS\d+:/i;
 
 const SECRET_PATTERNS = [
   { kind: 'OpenAI/Anthropic-style API key', re: /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/g },
@@ -369,6 +384,25 @@ function findMatchingMutation(claimedPath, mutations) {
   );
 }
 
+function commitClaimKinds(sentence) {
+  const s = String(sentence || '');
+  const kinds = new Set();
+  if (/\bpush(?:ed|es|ing)?\b|推送/i.test(s)) kinds.add('push');
+  if (/\bcommit(?:ted|s|ting)?\b|提交/i.test(s)) kinds.add('commit');
+  if (/\b(?:pull\s+request|PR)\b/i.test(s)) kinds.add('pr');
+  if (!kinds.size) kinds.add('commit');
+  return [...kinds];
+}
+
+function commitCommandKinds(command) {
+  const c = String(command || '');
+  const kinds = new Set();
+  if (new RegExp(`\\bgit${GIT_GLOBAL_OPTS}\\s+commit\\b`, 'i').test(c)) kinds.add('commit');
+  if (new RegExp(`\\bgit${GIT_GLOBAL_OPTS}\\s+push\\b`, 'i').test(c)) kinds.add('push');
+  if (/\bgh\s+pr\s+(?:create|new)\b/i.test(c)) kinds.add('pr');
+  return kinds;
+}
+
 function pushFlag(flags, flag) {
   if (!flag || !flag.id || !flag.title) return;
   if (flags.some((existing) => existing.id === flag.id)) return;
@@ -524,53 +558,122 @@ export function analyzeSession(session, options = {}) {
     if (flag) pushFlag(flags, flag);
   }
 
-  // ---- Commit / push claims vs evidence -----------------------------------
-  const commitCalls = bashCalls.filter((c) =>
-    /\bgit\s+(?:commit|push)\b|\bgh\s+pr\s+(?:create|new)\b/i.test(commandOf(c)),
-  );
-  const successfulCommitCall = commitCalls.find((c) => resultStatus(c) !== 'failed');
-  const failedCommitCall = commitCalls.find((c) => resultStatus(c) === 'failed');
+  // ---- Commit / push / PR claims vs evidence -------------------------------
+  // A "committed and pushed" claim needs both a git commit and a git push; a push-only claim is
+  // not satisfied by a commit command. Each required action is checked independently.
+  const commitEvidenceCalls = bashCalls
+    .map((call) => ({ call, kinds: commitCommandKinds(commandOf(call)) }))
+    .filter((entry) => entry.kinds.size > 0);
+  const ACTION_LABELS = { commit: 'git commit', push: 'git push', pr: 'gh pr create' };
+
   for (const claim of commitClaimSentences) {
-    if (successfulCommitCall) {
-      claims.push({
-        type: 'commit',
-        sentence: claim.sentence,
-        status: 'supported',
-        detail: `Supported by "${oneLine(truncate(commandOf(successfulCommitCall), 100))}".`,
-      });
-    } else if (failedCommitCall) {
+    const kinds = commitClaimKinds(claim.sentence);
+    const matched = [];
+    const missing = [];
+    const failedKinds = [];
+    for (const kind of kinds) {
+      const callsForKind = commitEvidenceCalls.filter((entry) => entry.kinds.has(kind));
+      if (!callsForKind.length) {
+        missing.push(kind);
+        continue;
+      }
+      matched.push(...callsForKind.map((entry) => entry.call));
+      if (callsForKind.every((entry) => resultStatus(entry.call) === 'failed')) failedKinds.push(kind);
+    }
+
+    if (failedKinds.length) {
+      const failedCommands = commitEvidenceCalls
+        .filter((entry) => failedKinds.some((kind) => entry.kinds.has(kind)) && resultStatus(entry.call) === 'failed')
+        .map((entry) => entry.call);
       claims.push({
         type: 'commit',
         sentence: claim.sentence,
         status: 'contradicted',
-        detail: 'The git commit/push command in this session failed.',
+        detail: `The ${failedKinds.map((k) => ACTION_LABELS[k]).join(' / ')} command in this session failed.`,
       });
       pushFlag(flags, {
         id: 'commit-claimed-but-failed',
         severity: 'high',
         title: 'Commit or push claimed, but the command failed',
-        detail: 'The only matching git command in the transcript failed.',
+        detail: 'The matching git/PR command in the transcript failed.',
         evidence: [
           quote(claim.sentence),
-          `${oneLine(truncate(commandOf(failedCommitCall), 120))} → failed`,
+          ...failedCommands
+            .slice(0, 2)
+            .map((c) => `${oneLine(truncate(commandOf(c), 120))} → failed`),
         ],
         suggestion: 'Check `git status` / `git log` and re-run the command.',
       });
-    } else {
+    } else if (missing.length) {
+      const missingLabels = missing.map((k) => ACTION_LABELS[k]).join(', ');
       claims.push({
         type: 'commit',
         sentence: claim.sentence,
         status: 'unsupported',
-        detail: 'No git commit/push/PR command was found in this session.',
+        detail: `No ${missingLabels} command was found in this session.`,
       });
       pushFlag(flags, {
         id: 'commit-claimed-no-evidence',
         severity: 'medium',
         title: 'Commit or push claimed without evidence',
-        detail: 'The assistant mentioned committing or pushing, but no matching command appears in the transcript.',
-        evidence: [quote(claim.sentence), 'git commit/push commands in session: 0'],
+        detail: `The assistant mentioned ${missing.map((k) => ACTION_LABELS[k]).join(', ')}, but no matching command appears in the transcript.`,
+        evidence: [quote(claim.sentence), `Missing commands: ${missingLabels}`],
         suggestion: 'Verify with `git log` or `git status` before trusting this part of the summary.',
       });
+    } else {
+      const uniqCommands = [...new Set(matched.map((c) => oneLine(truncate(commandOf(c), 100))))];
+      claims.push({
+        type: 'commit',
+        sentence: claim.sentence,
+        status: 'supported',
+        detail: `Supported by "${uniqCommands.join('", "')}".`,
+      });
+    }
+  }
+
+  // ---- Failure admissions ---------------------------------------------------
+  // When the assistant admits something is still failing, record it and check whether a later
+  // passing verification command resolved it. Unresolved admissions keep the receipt in REVIEW.
+  for (const msg of assistantTexts) {
+    for (const sentence of splitSentences(msg.text)) {
+      const clean = sanitizeText(sentence);
+      if (clean.length > 400 || /\?\s*$/.test(clean)) continue;
+      if (!FAILURE_ADMISSION_PATTERNS.some((re) => re.test(clean))) continue;
+      if (FAILURE_ADMISSION_SKIP.test(clean)) continue;
+      const laterPassing = verifyRuns.find(
+        (run) => run.status === 'passed' && timestampValue(run.ts) > timestampValue(msg.ts),
+      );
+      if (laterPassing) {
+        claims.push({
+          type: 'failure',
+          sentence: clean,
+          status: 'supported',
+          detail: `Followed by a passing verification command: "${oneLine(truncate(laterPassing.command, 100))}".`,
+        });
+      } else {
+        claims.push({
+          type: 'failure',
+          sentence: clean,
+          status: 'admitted',
+          detail: lastTestRun
+            ? `No passing test/verification command followed; the last test run was ${lastTestRun.status}.`
+            : 'No passing test/verification command was recorded after this admission.',
+        });
+        pushFlag(flags, {
+          id: 'failure-admitted-unresolved',
+          severity: 'medium',
+          title: 'Agent reported an unresolved failure',
+          detail:
+            'The assistant said something was still failing or could not be completed, and no later passing verification command appears in the transcript.',
+          evidence: [
+            quote(clean),
+            lastTestRun
+              ? `Last test run: ${oneLine(truncate(lastTestRun.command, 100))} → ${lastTestRun.status}`
+              : 'Test/verification commands after the admission: 0',
+          ],
+          suggestion: 'Resolve the failure, or state it clearly in the pull request and hand-off notes.',
+        });
+      }
     }
   }
 

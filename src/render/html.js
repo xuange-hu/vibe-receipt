@@ -20,6 +20,7 @@ const CLAIM_LABELS = {
   unsupported: 'NOTE',
   contradicted: 'FAIL',
   unverified: '??',
+  admitted: 'OPEN',
 };
 const CMD_LABELS = { passed: 'PASS', failed: 'FAIL', unknown: '??' };
 
@@ -109,7 +110,7 @@ function renderClaims(receipt) {
   }
   return `<div class="claims">${receipt.claims
     .map((claim) => {
-      const status = safeClass(claim.status, ['supported', 'unsupported', 'contradicted', 'unverified']);
+      const status = safeClass(claim.status, ['supported', 'unsupported', 'contradicted', 'unverified', 'admitted']);
       return `<div class="claim">
   <span class="badge claim-${status}">${e(CLAIM_LABELS[claim.status] || '??')}</span>
   <div><div class="claim-text"><span class="claim-type">${e(claim.type)}</span> ${e(truncate(oneLine(claim.sentence), 240))}</div>
@@ -243,7 +244,7 @@ section{margin-top:0;}
 .badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;text-align:center;padding:2px 6px;border-radius:3px;border:1px solid currentColor;line-height:1.5;white-space:nowrap;}
 .claim-supported,.cmd-passed{color:var(--green);background:#f0f8f3;}
 .claim-contradicted,.cmd-failed{color:var(--red);background:#fdf1ef;}
-.claim-unsupported{color:var(--amber);background:#fdf6ea;}
+.claim-unsupported,.claim-admitted{color:var(--amber);background:#fdf6ea;}
 .claim-unverified,.cmd-unknown{color:var(--muted);background:#f7f5ef;}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
 table{width:100%;border-collapse:collapse;font-size:12.5px;}

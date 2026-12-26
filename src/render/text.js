@@ -27,6 +27,7 @@ const CLAIM_LABELS = {
   unsupported: 'NOTE',
   contradicted: 'FAIL',
   unverified: '??',
+  admitted: 'OPEN',
 };
 
 const STATUS_LABELS = { passed: 'PASS', failed: 'FAIL', unknown: '??' };
@@ -229,7 +230,7 @@ export function renderText(receipt, options = {}) {
           ? COLORS.green
           : claim.status === 'contradicted'
             ? COLORS.red
-            : claim.status === 'unsupported'
+            : claim.status === 'unsupported' || claim.status === 'admitted'
               ? COLORS.yellow
               : COLORS.gray;
       lines.push(
