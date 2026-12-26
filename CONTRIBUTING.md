@@ -49,6 +49,7 @@ Use the bug report template if available, and include:
 - `vibe-receipt --version`, Node version and OS
 - Whether the session came from Claude Code or Codex (CLI or desktop)
 - The expected and actual verdict/flag
-- A **redacted** transcript excerpt (never paste real keys, prompts or proprietary code)
+- A **redacted** transcript excerpt (never paste real keys, prompts or proprietary code) — see
+  [docs/desensitized-samples.md](docs/desensitized-samples.md) for a step-by-step checklist
 
 Security issues: please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
