@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { sanitizeText } from '../util.js';
+import { forEachLineSync } from './stream.js';
 
 function parseTimestamp(value) {
   if (!value) return null;
@@ -98,10 +99,9 @@ function inferOutputError(text, payload) {
  * Parse a Codex CLI rollout JSONL (`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`).
  * Note: the Codex desktop app may encrypt tool call payloads; when that happens the
  * tool call is still counted but its arguments cannot be inspected.
+ * Lines are streamed from disk with a bounded buffer (see `stream.js`).
  */
-export function parseCodexSession(filePath) {
-  const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
-  const lines = raw.split(/\r?\n/);
+export function parseCodexSession(filePath, options = {}) {
   const warnings = [];
 
   const session = {
@@ -134,17 +134,17 @@ export function parseCodexSession(filePath) {
   const seenToolIds = new Set();
   let lineNo = 0;
 
-  for (const line of lines) {
-    lineNo += 1;
-    if (!line.trim()) continue;
+  const handleLine = (line, currentLine) => {
+    lineNo = currentLine;
+    if (!line.trim()) return;
     let entry;
     try {
       entry = JSON.parse(line);
     } catch {
-      warnings.push(`line ${lineNo}: skipped malformed JSON`);
-      continue;
+      warnings.push(`line ${currentLine}: skipped malformed JSON`);
+      return;
     }
-    if (!entry || typeof entry !== 'object') continue;
+    if (!entry || typeof entry !== 'object') return;
     session.rawEventCount += 1;
 
     const ts = parseTimestamp(entry.timestamp);
@@ -161,12 +161,12 @@ export function parseCodexSession(filePath) {
       if (payload.cwd) session.cwd = String(payload.cwd);
       if (payload.cli_version) session.version = String(payload.cli_version);
       if (payload.git?.branch) session.gitBranch = String(payload.git.branch);
-      continue;
+      return;
     }
     if (type === 'turn_context') {
       if (payload.cwd && !session.cwd) session.cwd = String(payload.cwd);
       if (payload.model) session.model = String(payload.model);
-      continue;
+      return;
     }
     if (type === 'event_msg') {
       if (payload.type === 'token_count') {
@@ -181,28 +181,28 @@ export function parseCodexSession(filePath) {
         const text = sanitizeText(payload.message);
         if (text.trim()) agentMessages.push({ ts, text });
       }
-      continue;
+      return;
     }
-    if (type !== 'response_item') continue;
+    if (type !== 'response_item') return;
 
     const ptype = payload.type;
 
     if (ptype === 'message') {
       const role = payload.role;
       const text = contentToText(payload.content).trim();
-      if (!text) continue;
+      if (!text) return;
       if (role === 'assistant') {
         session.assistantTexts.push({ ts, text });
       } else if (role === 'user') {
-        if (/^<(environment_context|user_instructions|permissions|collaboration_mode)/.test(text)) continue;
+        if (/^<(environment_context|user_instructions|permissions|collaboration_mode)/.test(text)) return;
         session.userPrompts.push({ ts, text });
       }
-      continue;
+      return;
     }
 
     if (ptype === 'function_call' || ptype === 'custom_tool_call' || ptype === 'local_shell_call') {
       const id = payload.call_id ? String(payload.call_id) : `call-${lineNo}`;
-      if (seenToolIds.has(id)) continue;
+      if (seenToolIds.has(id)) return;
       seenToolIds.add(id);
       const name = payload.name || (ptype === 'local_shell_call' ? 'shell' : 'unknown');
       let args = payload.arguments ?? payload.input ?? payload.action;
@@ -225,7 +225,7 @@ export function parseCodexSession(filePath) {
       }
       session.toolCalls.push(toolCall);
       toolById.set(id, toolCall);
-      continue;
+      return;
     }
 
     if (ptype === 'function_call_output' || ptype === 'custom_tool_call_output' || ptype === 'local_shell_call_output') {
@@ -240,7 +240,13 @@ export function parseCodexSession(filePath) {
         };
       }
     }
-  }
+  };
+
+  forEachLineSync(filePath, handleLine, {
+    chunkSize: options.chunkSize,
+    maxLineBytes: options.maxLineBytes,
+    onOversized: (line) => warnings.push(`line ${line}: skipped oversized line`),
+  });
 
   if (!session.assistantTexts.length && agentMessages.length) {
     session.assistantTexts = agentMessages;

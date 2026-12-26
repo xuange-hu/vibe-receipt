@@ -69,10 +69,15 @@ vibe-receipt --fail-on review                 # 有需要人工确认的问题�
 
 完整说明、对比表和开发方式见 [README.md](README.md)。
 
+## 性能
+
+转录文件采用 1 MB 固定缓冲流式逐行读取（`src/parse/stream.js`），不再把整个文件读成一个字符串；单行超过 32 MB 会跳过并给出解析警告，文件仍保留 256 MB 上限。解析后的工具输出会保留在内存中参与分析，因此内存随会话内容增长。`npm run bench` 会在临时目录生成合成数据并测量两条路径（本机 Windows 11 / Node 24.18 / Ryzen 9 7945HX 实测：60.1 MB 转录解析 460 ms、约 131 MB/s；2000 个会话目录 `listSessions(limit=20)` 58 ms，最近项目的自动发现 35 ms，最坏情况 2.8 s）。
+
 ## 测试
 
 ```bash
-node --test   # 46 个测试（其中 1 个仅 POSIX，在 Windows 跳过），零依赖
+node --test   # 67 个测试（其中 1 个仅 POSIX，在 Windows 跳过），零依赖
+npm run bench # 合成 60 MB 转录 + 2000 会话目录基准
 ```
 
 ## 许可证

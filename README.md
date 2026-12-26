@@ -185,6 +185,25 @@ All checks are deterministic and every finding cites the evidence it was based o
 
 `--list` scans both stores. Without a path argument, `vibe-receipt` picks the newest session whose recorded `cwd` matches the current directory (or an ancestor/descendant), including Claude Code's encoded project-directory fallback.
 
+## Performance
+
+Transcripts are streamed from disk with a fixed 1 MB buffer (`src/parse/stream.js`) instead of being read as one string, so a 50 MB+ session does not require a 50 MB string plus a line array. Lines longer than 32 MB are skipped with a parse warning, and files above 256 MB are still rejected with a clear error. Parsed tool outputs remain in memory while analyzing, so memory grows with the session content.
+
+`npm run bench` generates synthetic data in the OS temp directory and measures both paths. Representative run (Windows 11, Node 24.18.0, AMD Ryzen 9 7945HX, local SSD):
+
+```text
+Synthetic Claude transcript: 60.1 MB · 13,475 tool calls
+  parseSessionFile: 460 ms (131 MB/s) · heap +95.2 MB
+  analyzeSession:   1.8 s · verdict verified
+
+Synthetic session store: 2,000 sessions across 29 project dirs
+  listSessions(limit=20): 58 ms
+  findLatestSessionForCwd (recent project): 35 ms
+  findLatestSessionForCwd (match is the oldest of 2,000): 2.8 s
+```
+
+`listSessions` stats every session file, sorts by mtime, and only reads transcript headers for the sessions it returns. Auto-discovery reads headers newest-first and stops at the first matching `cwd`; the worst case (your session is older than every other session in the store) scans all headers. Run `node bench/benchmark.js --mb=20 --sessions=500` for a smaller check.
+
 ## Privacy and security
 
 - **Local only.** The tool reads transcript files and runs read-only `git` commands. It never makes network requests.
@@ -210,7 +229,8 @@ Found a false positive or a missed claim pattern? Open an issue with a redacted 
 ## Development
 
 ```bash
-node --test          # 46 tests (one POSIX-only test is skipped on Windows), no dependencies
+node --test          # 67 tests (one POSIX-only test is skipped on Windows), no dependencies
+npm run bench        # synthetic 60 MB transcript + 2,000-session store benchmark
 npm run demo         # terminal receipt
 npm run demo:html    # examples/demo-receipt.html
 ```
@@ -222,11 +242,14 @@ bin/vibe-receipt.js      CLI entry point
 src/cli.js               Argument parsing, session selection, output
 src/parse/claude.js      Claude Code JSONL parser
 src/parse/codex.js       Codex rollout JSONL parser
+src/parse/stream.js      Bounded-memory line streaming for large transcripts
 src/parse/index.js       Format detection, session discovery
 src/analyze.js           Claim checks, risk rules, git cross-check, digest
+src/share.js             Share-mode redaction (usernames, paths, prompts, secrets)
 src/git.js               Read-only working-tree inspection
 src/render/              Terminal, HTML and Markdown renderers
 fixtures/                Synthetic demo sessions (clearly not real user data)
+bench/                   Zero-dependency benchmark (large transcript + session store)
 test/                    Unit, integration and CLI tests
 ```
 

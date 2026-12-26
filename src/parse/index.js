@@ -12,7 +12,7 @@ function readHeadLines(filePath, maxLines = 60) {
   let fd;
   try {
     fd = fs.openSync(filePath, 'r');
-    const chunkSize = 64 * 1024;
+    const chunkSize = 16 * 1024;
     const buffer = Buffer.alloc(chunkSize);
     const bytes = fs.readSync(fd, buffer, 0, chunkSize, 0);
     const text = buffer.subarray(0, bytes).toString('utf8');
@@ -61,7 +61,7 @@ export function detectFormat(filePath) {
 
 const MAX_SESSION_BYTES = 256 * 1024 * 1024;
 
-export function parseSessionFile(filePath) {
+export function parseSessionFile(filePath, options = {}) {
   if (!fs.existsSync(filePath)) {
     throw new Error(`Session file not found: ${filePath}`);
   }
@@ -76,8 +76,8 @@ export function parseSessionFile(filePath) {
     );
   }
   const format = detectFormat(filePath);
-  if (format === 'codex') return parseCodexSession(filePath);
-  if (format === 'claude-code') return parseClaudeSession(filePath);
+  if (format === 'codex') return parseCodexSession(filePath, options);
+  if (format === 'claude-code') return parseClaudeSession(filePath, options);
   throw new Error(
     `Unrecognized session format: ${filePath}. Expected a Claude Code or Codex JSONL transcript.`,
   );
@@ -186,13 +186,8 @@ function quickReadMeta(filePath, format) {
   return { cwd, sessionId: sessionId || path.basename(filePath).replace(/\.jsonl$/i, ''), model, branch };
 }
 
-/**
- * List recent sessions from both Claude Code and Codex local stores.
- * Returns metadata only; parsing is deferred until a session is selected.
- */
-export function listSessions(options = {}) {
-  const limit = options.limit ?? 15;
-  const sessions = [];
+function collectSessionFiles(options = {}) {
+  const files = [];
 
   const claudeDir = options.claudeDir || claudeProjectsDir();
   if (fs.existsSync(claudeDir)) {
@@ -204,33 +199,23 @@ export function listSessions(options = {}) {
     }
     for (const projectDir of projectDirs) {
       const dirPath = path.join(claudeDir, projectDir.name);
-      let files = [];
+      let paths = [];
       try {
-        files = fs
+        paths = fs
           .readdirSync(dirPath, { withFileTypes: true })
           .filter((f) => f.isFile() && f.name.toLowerCase().endsWith('.jsonl'))
           .map((f) => path.join(dirPath, f.name));
       } catch {
         continue;
       }
-      for (const file of files) {
+      for (const file of paths) {
         let stat;
         try {
           stat = fs.statSync(file);
         } catch {
           continue;
         }
-        const meta = quickReadMeta(file, 'claude-code');
-        sessions.push({
-          path: file,
-          agent: 'claude-code',
-          mtime: stat.mtime,
-          size: stat.size,
-          cwd: meta.cwd,
-          sessionId: meta.sessionId,
-          branch: meta.branch,
-          model: meta.model,
-        });
+        files.push({ path: file, agent: 'claude-code', mtime: stat.mtime, size: stat.size });
       }
     }
   }
@@ -244,22 +229,33 @@ export function listSessions(options = {}) {
       } catch {
         continue;
       }
-      const meta = quickReadMeta(file, 'codex');
-      sessions.push({
-        path: file,
-        agent: 'codex',
-        mtime: stat.mtime,
-        size: stat.size,
-        cwd: meta.cwd,
-        sessionId: meta.sessionId,
-        branch: meta.branch,
-        model: meta.model,
-      });
+      files.push({ path: file, agent: 'codex', mtime: stat.mtime, size: stat.size });
     }
   }
 
-  sessions.sort((a, b) => b.mtime - a.mtime);
-  return sessions.slice(0, limit);
+  files.sort((a, b) => b.mtime - a.mtime);
+  return files;
+}
+
+function sessionWithMeta(file) {
+  const meta = quickReadMeta(file.path, file.agent);
+  return {
+    ...file,
+    cwd: meta.cwd,
+    sessionId: meta.sessionId,
+    branch: meta.branch,
+    model: meta.model,
+  };
+}
+
+/**
+ * List recent sessions from both Claude Code and Codex local stores.
+ * Only file stats are read for every session; transcript headers are read lazily for the
+ * sessions that are actually returned, so listing stays fast with thousands of sessions.
+ */
+export function listSessions(options = {}) {
+  const limit = options.limit ?? 15;
+  return collectSessionFiles(options).slice(0, limit).map(sessionWithMeta);
 }
 
 function pathRelated(a, b) {
@@ -276,9 +272,7 @@ function pathRelated(a, b) {
  */
 export function findLatestSessionForCwd(cwd, options = {}) {
   const target = path.resolve(cwd);
-  const sessions = listSessions({ limit: 500, ...options });
-  const matches = sessions.filter((s) => s.cwd && pathRelated(s.cwd, target));
-  if (matches.length) return matches[0];
+  const files = collectSessionFiles(options);
 
   // Claude Code project directory names are an exact encoding of the cwd; use them as a fallback
   // for transcripts that do not include a cwd field in their first lines.
@@ -292,12 +286,21 @@ export function findLatestSessionForCwd(cwd, options = {}) {
       cursor = parent;
     }
   }
-  const fallback = sessions.find((s) => {
-    if (s.agent !== 'claude-code') return false;
-    const dirName = path.basename(path.dirname(s.path)).toLowerCase();
-    return encodedTargets.has(dirName);
-  });
-  return fallback || null;
+
+  // Files are sorted newest first; headers are read lazily and the first matching cwd wins.
+  let fallback = null;
+  for (const file of files) {
+    const session = sessionWithMeta(file);
+    if (session.cwd && pathRelated(session.cwd, target)) return session;
+    if (
+      !fallback &&
+      file.agent === 'claude-code' &&
+      encodedTargets.has(path.basename(path.dirname(file.path)).toLowerCase())
+    ) {
+      fallback = session;
+    }
+  }
+  return fallback;
 }
 
 export function safeTitle(session) {

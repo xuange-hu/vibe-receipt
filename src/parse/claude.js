@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { sanitizeText } from '../util.js';
+import { forEachLineSync } from './stream.js';
 
 const TOOL_KINDS = {
   bash: 'bash',
@@ -69,10 +70,9 @@ function pushUniqueText(list, entry) {
  * Parse a Claude Code JSONL transcript (`~/.claude/projects/<project>/<session>.jsonl`).
  * The parser is intentionally tolerant: unknown event types and malformed lines are skipped
  * and reported in `parseWarnings` instead of aborting the whole receipt.
+ * Lines are streamed from disk with a bounded buffer (see `stream.js`).
  */
-export function parseClaudeSession(filePath) {
-  const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
-  const lines = raw.split(/\r?\n/);
+export function parseClaudeSession(filePath, options = {}) {
   const warnings = [];
 
   const session = {
@@ -106,17 +106,17 @@ export function parseClaudeSession(filePath) {
   const seenToolIds = new Set();
 
   let lineNo = 0;
-  for (const line of lines) {
-    lineNo += 1;
-    if (!line.trim()) continue;
+  const handleLine = (line, currentLine) => {
+    lineNo = currentLine;
+    if (!line.trim()) return;
     let entry;
     try {
       entry = JSON.parse(line);
     } catch {
-      warnings.push(`line ${lineNo}: skipped malformed JSON`);
-      continue;
+      warnings.push(`line ${currentLine}: skipped malformed JSON`);
+      return;
     }
-    if (!entry || typeof entry !== 'object') continue;
+    if (!entry || typeof entry !== 'object') return;
     session.rawEventCount += 1;
 
     const ts = parseTimestamp(entry.timestamp || entry.message?.timestamp || entry.ts);
@@ -133,11 +133,11 @@ export function parseClaudeSession(filePath) {
 
     if (type === 'summary' && entry.summary) {
       session.title = sanitizeText(entry.summary);
-      continue;
+      return;
     }
     if (type === 'ai-title' && entry.aiTitle) {
       if (!session.title) session.title = sanitizeText(entry.aiTitle);
-      continue;
+      return;
     }
     if (type === 'cost-state') {
       const cost = Number(entry.totalCostUSD);
@@ -145,12 +145,12 @@ export function parseClaudeSession(filePath) {
         session.usage.costUsd = session.usage.costUsd === null ? cost : Math.max(session.usage.costUsd, cost);
       }
       if (entry.sessionId && !session.sessionId) session.sessionId = String(entry.sessionId);
-      continue;
+      return;
     }
-    if (type !== 'user' && type !== 'assistant') continue;
+    if (type !== 'user' && type !== 'assistant') return;
 
     const message = entry.message;
-    if (!message || typeof message !== 'object') continue;
+    if (!message || typeof message !== 'object') return;
     const messageId = message.id ? String(message.id) : '';
     const content = message.content;
 
@@ -197,12 +197,12 @@ export function parseClaudeSession(filePath) {
           toolById.set(id, toolCall);
         }
       }
-      continue;
+      return;
     }
 
     // type === 'user'
     if (Array.isArray(content)) {
-      let userTextParts = [];
+      const userTextParts = [];
       for (const block of content) {
         if (!block || typeof block !== 'object') continue;
         if (block.type === 'tool_result') {
@@ -224,13 +224,19 @@ export function parseClaudeSession(filePath) {
       if (text && !entry.isMeta) {
         session.userPrompts.push({ ts, text });
       }
-      continue;
+      return;
     }
 
     if (typeof content === 'string' && content.trim() && !entry.isMeta) {
       session.userPrompts.push({ ts, text: sanitizeText(content) });
     }
-  }
+  };
+
+  forEachLineSync(filePath, handleLine, {
+    chunkSize: options.chunkSize,
+    maxLineBytes: options.maxLineBytes,
+    onOversized: (line) => warnings.push(`line ${line}: skipped oversized line`),
+  });
 
   finalizeSession(session, filePath, warnings);
   return session;
