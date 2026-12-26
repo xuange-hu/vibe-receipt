@@ -35,7 +35,9 @@ jobs:
 
       - name: Generate receipt
         env:
-          SESSION_FILE: fixtures/demo-claude-session.jsonl # replace with your transcript
+          # Default points at the bundled synthetic fixture from the vibe-receipt checkout
+          # above, so the workflow works as-is; replace with your own transcript path.
+          SESSION_FILE: .vibe-receipt/fixtures/demo-claude-session.jsonl
         run: |
           node .vibe-receipt/bin/vibe-receipt.js "$SESSION_FILE" \
             --no-git \
@@ -57,6 +59,6 @@ jobs:
 
       - name: Gate on high-severity findings
         env:
-          SESSION_FILE: fixtures/demo-claude-session.jsonl
+          SESSION_FILE: .vibe-receipt/fixtures/demo-claude-session.jsonl
         run: |
           node .vibe-receipt/bin/vibe-receipt.js "$SESSION_FILE" --no-git --format md --fail-on flagged > /dev/null
