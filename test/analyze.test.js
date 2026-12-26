@@ -119,6 +119,7 @@ test('command and path helpers behave as documented', () => {
 
   assert.equal(normalizeRelPath('/home/demo/acme-api/src/cart.js', '/home/demo/acme-api'), 'src/cart.js');
   assert.equal(normalizeRelPath('./src/../src/a.js', '/home/demo/acme-api'), 'src/a.js');
+  assert.equal(normalizeRelPath('/home/demo/acme-api/../outside.txt', '/home/demo/acme-api'), '../outside.txt');
   assert.equal(isOutsideProject('/etc/hosts', '/home/demo/acme-api'), true);
   assert.equal(isOutsideProject('../outside.txt', '/home/demo/acme-api'), true);
   assert.equal(isOutsideProject('/home/demo/acme-api/src/a.js', '/home/demo/acme-api'), false);
@@ -456,6 +457,10 @@ test('renderers escape untrusted transcript content', () => {
   const md = renderMarkdown(receipt);
   assert.ok(md.includes('## Vibe Receipt'));
   assert.ok(md.includes('FLAGGED') || md.includes('REVIEW') || md.includes('VERIFIED'));
+  assert.ok(md.includes('&lt;script&gt;'));
+  // Raw HTML is escaped everywhere outside inline-code spans (which Markdown renders literally).
+  const mdOutsideCode = md.replace(/`+[^`]*`+/g, '');
+  assert.ok(!mdOutsideCode.includes('<script>'));
 
   const text = renderText(receipt, { color: false });
   assert.ok(text.includes('VIBE RECEIPT'));

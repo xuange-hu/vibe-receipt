@@ -1,7 +1,15 @@
 import { formatDateTime, formatDuration, formatNumber, formatUsd, oneLine, truncate } from '../util.js';
 
+// Escape raw HTML in untrusted transcript strings so the Markdown cannot inject markup
+// when rendered by a permissive viewer (GitHub strips it, but other renderers may not).
+function mdText(value) {
+  return oneLine(String(value ?? ''))
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function cell(value) {
-  return oneLine(String(value ?? '')).replace(/\|/g, '\\|');
+  return mdText(value).replace(/\|/g, '\\|');
 }
 
 function code(value) {
@@ -59,10 +67,10 @@ export function renderMarkdown(receipt) {
     out.push(`### Flags (${receipt.flags.length})`);
     out.push('');
     for (const flag of receipt.flags) {
-      out.push(`- **${flag.severity.toUpperCase()}** — ${flag.title}`);
-      if (flag.detail) out.push(`  - ${oneLine(flag.detail)}`);
+      out.push(`- **${flag.severity.toUpperCase()}** — ${mdText(flag.title)}`);
+      if (flag.detail) out.push(`  - ${mdText(flag.detail)}`);
       for (const ev of flag.evidence) out.push(`  - Evidence: ${code(truncate(ev, 200))}`);
-      if (flag.suggestion) out.push(`  - Suggestion: ${oneLine(flag.suggestion)}`);
+      if (flag.suggestion) out.push(`  - Suggestion: ${mdText(flag.suggestion)}`);
     }
     out.push('');
   } else {

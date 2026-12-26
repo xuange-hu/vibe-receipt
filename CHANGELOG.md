@@ -20,10 +20,24 @@ All notable changes to this project are documented here. The format follows [Kee
 - README documents that `OpenCode` transcripts are not supported yet (current OpenCode stores sessions in a SQLite schema; adding it without a zero-dependency reader or verified fixtures would risk wrong results).
 - Package contents now include `docs/` so the README screenshot resolves in packed artifacts.
 
+### Fixed
+
+- `normalizeRelPath` now resolves `..` segments before comparing an absolute path with the project root, so `/project/../outside` is no longer reported as an in-project path.
+- Claude Code parser deduplicates repeated assistant text by timestamp value instead of `Date` object identity.
+- `--demo` followed by an unknown agent name (e.g. `--demo gemini`) now fails with a clear usage error instead of being treated as a session filename.
+- Secret scanning covers full tool outputs (previously only the first 60 KB of each output was scanned).
+- Session files larger than 256 MB are rejected with a clear error instead of being read into memory.
+
+### Security
+
+- Markdown output escapes raw HTML in untrusted transcript fields (flag titles, details, paths, commands) so a permissive renderer cannot execute injected markup.
+- On Windows, `--open` launches the receipt through `explorer.exe` with an argument array instead of `cmd /c start`, removing shell metacharacter interpretation from the output path.
+- README documents the actual CI matrix (Ubuntu/Windows on Node 18/20/22; macOS verified locally and in earlier CI runs, then dropped after GitHub cancelled the macOS runner before start).
+
 ### CI
 
-- Matrix runs Node 18/20/22 on Ubuntu and Windows and Node 20/22 on macOS (macOS Node 18 queued out and was cancelled by GitHub's runner queue; Node 18 is EOL).
-- Added a `concurrency` group so stale runs on the same ref are cancelled instead of piling up.
+- Matrix runs Node 18/20/22 on Ubuntu and Windows; the macOS runner was dropped on this account after GitHub cancelled it before start (Node 18 is EOL).
+- Actions are pinned to commit SHAs, and a `concurrency` group cancels stale runs on the same ref instead of piling up.
 
 ## [0.1.1] - 2026-12-24
 

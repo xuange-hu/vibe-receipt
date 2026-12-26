@@ -59,7 +59,9 @@ function parseTimestamp(value) {
 function pushUniqueText(list, entry) {
   if (!entry.text) return;
   const last = list[list.length - 1];
-  if (last && last.ts === entry.ts && last.text === entry.text) return;
+  const lastTs = last && last.ts instanceof Date ? last.ts.getTime() : last && last.ts;
+  const nextTs = entry.ts instanceof Date ? entry.ts.getTime() : entry.ts;
+  if (last && lastTs === nextTs && last.text === entry.text) return;
   list.push(entry);
 }
 

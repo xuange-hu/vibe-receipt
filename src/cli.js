@@ -62,6 +62,8 @@ export function parseArgs(argv) {
       if (next === 'claude' || next === 'codex') {
         opts.demo = next;
         i += 1;
+      } else if (next !== undefined && !next.startsWith('-')) {
+        throw new CliError(`Unsupported demo session "${next}". Choose claude or codex.`);
       }
     } else if (arg.startsWith('--demo=')) {
       const value = arg.slice('--demo='.length);
@@ -202,7 +204,9 @@ function openInBrowser(filePath, io) {
   try {
     let child;
     if (process.platform === 'win32') {
-      child = spawn('cmd', ['/c', 'start', '', abs], { detached: true, stdio: 'ignore', windowsHide: true });
+      // explorer.exe opens the file with its default handler without going through cmd.exe
+      // (so characters such as & or ^ in the output path cannot be interpreted as shell syntax).
+      child = spawn('explorer.exe', [abs], { detached: true, stdio: 'ignore', windowsHide: true });
     } else if (process.platform === 'darwin') {
       child = spawn('open', [abs], { detached: true, stdio: 'ignore' });
     } else {

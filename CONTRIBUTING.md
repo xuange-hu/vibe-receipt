@@ -38,7 +38,7 @@ npm run demo:html
 ## Pull requests
 
 1. Keep changes focused; one behavior per PR.
-2. Add or update tests. Run `node --test` locally — CI runs on Linux, macOS and Windows with Node 18, 20 and 22.
+2. Add or update tests. Run `node --test` locally — CI runs on Ubuntu and Windows with Node 18, 20 and 22 (the macOS runner is disabled on this account; macOS is verified locally).
 3. Update [CHANGELOG.md](CHANGELOG.md) under `Unreleased` for user-visible changes.
 4. Do not bump the version in `package.json`; maintainers do that at release time.
 

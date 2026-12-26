@@ -208,15 +208,23 @@ export function normalizeRelPath(rawPath, cwd) {
     const cwdPosix = toPosix(path.resolve(cwd)).replace(/\/+$/, '');
     const isAbs = /^[A-Za-z]:\//.test(posixRaw) || posixRaw.startsWith('/');
     if (isAbs) {
+      // Resolve ".." segments before comparing with the project root, otherwise
+      // "/project/../etc/passwd" would be misreported as a path inside the project.
+      let resolved = posixRaw;
+      try {
+        resolved = toPosix(path.resolve(raw));
+      } catch {
+        // Keep the raw POSIX form when the platform cannot resolve it.
+      }
       const prefix = cwdPosix.toLowerCase() + '/';
-      if (posixRaw.toLowerCase().startsWith(prefix)) {
-        return posixRaw.slice(prefix.length);
+      if (resolved.toLowerCase().startsWith(prefix)) {
+        return resolved.slice(prefix.length);
       }
       try {
-        const rel = toPosix(path.relative(path.resolve(cwd), path.resolve(raw)));
+        const rel = toPosix(path.relative(path.resolve(cwd), resolved));
         return rel || '.';
       } catch {
-        return posixRaw;
+        return resolved;
       }
     }
   }
@@ -615,7 +623,7 @@ export function analyzeSession(session, options = {}) {
   // ---- Risk: secrets in transcript ----------------------------------------
   const secretSources = [
     ...bashCalls.map((c) => ({ label: `command: ${oneLine(truncate(commandOf(c), 80))}`, text: commandOf(c) })),
-    ...calls.filter((c) => c.result?.output).map((c) => ({ label: `output of ${c.name}`, text: c.result.output.slice(0, 60000) })),
+    ...calls.filter((c) => c.result?.output).map((c) => ({ label: `output of ${c.name}`, text: c.result.output })),
     ...assistantTexts.map((m) => ({ label: 'assistant message', text: m.text })),
   ];
   const seenSecrets = new Set();

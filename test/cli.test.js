@@ -54,6 +54,10 @@ test('--demo codex selects the Codex demo fixture', () => {
   const bad = runCli(['--demo=gemini']);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /claude or codex/);
+
+  const badSpaced = runCli(['--demo', 'gemini']);
+  assert.equal(badSpaced.status, 1);
+  assert.match(badSpaced.stderr, /Unsupported demo session "gemini"/);
 });
 
 test('--demo prints a readable receipt and supports json output', () => {

@@ -59,6 +59,8 @@ export function detectFormat(filePath) {
   return sawClaudeShape ? 'claude-code' : null;
 }
 
+const MAX_SESSION_BYTES = 256 * 1024 * 1024;
+
 export function parseSessionFile(filePath) {
   if (!fs.existsSync(filePath)) {
     throw new Error(`Session file not found: ${filePath}`);
@@ -66,6 +68,12 @@ export function parseSessionFile(filePath) {
   const stat = fs.statSync(filePath);
   if (!stat.isFile()) {
     throw new Error(`Session path is not a file: ${filePath}`);
+  }
+  if (stat.size > MAX_SESSION_BYTES) {
+    const mb = Math.round(stat.size / (1024 * 1024));
+    throw new Error(
+      `Session file is too large (${mb} MB; limit is ${MAX_SESSION_BYTES / (1024 * 1024)} MB): ${filePath}`,
+    );
   }
   const format = detectFormat(filePath);
   if (format === 'codex') return parseCodexSession(filePath);

@@ -187,7 +187,7 @@ Read these before trusting a `VERIFIED` badge.
 - Only the direct transcript is inspected. Commands that hide work inside scripts, Makefiles, subagents or encrypted desktop payloads cannot be verified.
 - The git cross-check sees the repository **now**, not at session end. If you committed, amended or switched branches afterwards, line counts and drift flags reflect the current tree. A branch mismatch is reported and skips the disk comparison.
 - Token counts and cost appear only when the transcript records them (Claude Code `message.usage` / `cost-state`; Codex `token_count`). Costs are whatever the agent reported; they are not recomputed from a pricing table.
-- The CI workflow runs the suite on Node 18, 20 and 22 across Ubuntu and Windows, and on Node 20 and 22 across macOS (Node 18 is EOL and macOS runners queue longest). Cursor, Windsurf, Aider, OpenCode and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
+- The CI workflow runs the suite on Node 18, 20 and 22 across Ubuntu and Windows (Actions pinned to commit SHAs). macOS was verified locally and in earlier CI runs, then dropped from the hosted matrix after GitHub repeatedly cancelled the macOS runner before it started on this account. Cursor, Windsurf, Aider, OpenCode and other agent formats are not supported yet. The Codex desktop app encrypts tool arguments; the Codex CLI does not.
 
 Found a false positive or a missed claim pattern? Open an issue with a redacted transcript snippet — those make excellent regression tests.
 
